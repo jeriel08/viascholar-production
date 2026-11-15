@@ -7,7 +7,7 @@ import type { CarouselApi } from "@/components/ui/carousel";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { type GradeItem, retryDocumentOcr, syncParseur } from "@/lib/api/documents";
+import { type GradeItem, retryDocumentOcr } from "@/lib/api/documents";
 import { isInvalidOrMismatchedDoc } from "../wizard-helpers";
 import { DialogFooterBar } from "./DialogFooterBar";
 import { DialogHeaderBar } from "./DialogHeaderBar";
@@ -135,16 +135,7 @@ export function DocumentReviewDialog({
         setSyncMessage("AI analysis dispatched. Please check again in a few seconds.");
       }
     } catch {
-      try {
-        const parseurRes = await syncParseur(doc.document_id);
-        if (parseurRes?.ocr_data) {
-          setSyncMessage("Extraction completed! Reloading data...");
-        } else {
-          setSyncMessage("Analysis still processing. You can also enter grades manually.");
-        }
-      } catch {
-        setSyncMessage("AI analysis encountered an issue. You can enter grades manually below.");
-      }
+      setSyncMessage("AI analysis encountered an issue. You can enter grades manually below.");
     } finally {
       setSyncing(false);
     }
@@ -223,7 +214,8 @@ export function DocumentReviewDialog({
           </div>
           <h4 className="text-sm font-semibold text-navy">AI is reading your document...</h4>
           <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-muted-foreground">
-            Our Vision AI is extracting your academic year, general average, and subject grades (10–25s). Please wait a moment.
+            Our Vision AI is extracting your academic year, general average, and subject grades (10–25s). Please wait a
+            moment.
           </p>
           {syncMessage && <p className="mt-2 text-xs font-medium text-sky-800 dark:text-sky-300">{syncMessage}</p>}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">

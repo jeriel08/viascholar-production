@@ -216,10 +216,6 @@ export function getDocument(id: number) {
   return apiGet<ScholarDocument>(`${B}/${id}`);
 }
 
-export function syncParseur(id: number) {
-  return apiPost<{ ocr_data: Record<string, unknown> }>(`${B}/${id}/sync-parseur`);
-}
-
 export function retryDocumentOcr(id: number) {
   return apiPost<{ processed: boolean; status: string; extracted_data: Record<string, unknown> }>(
     `${B}/${id}/retry-ocr`,
