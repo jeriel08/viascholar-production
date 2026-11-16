@@ -6,8 +6,6 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  Eye,
-  EyeOff,
   KeyRound,
   Loader2,
   Mail,
@@ -20,6 +18,8 @@ import {
 import Image from "next/image";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { ChangePasswordDrawer } from "@/components/settings/ChangePasswordDrawer";
+import { DeactivateAccountDrawer } from "@/components/settings/DeactivateAccountDrawer";
 import { useToast } from "@/components/ToastContext";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,8 +36,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   type ContactVerificationChannel,
   type ContactVerificationSetupResponse,
-  changeMyPassword,
-  deactivateMyAccount,
   getMe,
   getMySettings,
   initiateContactVerification,
@@ -49,7 +47,6 @@ import {
   verifyContactVerification,
   verifyTwoFactorSetup,
 } from "@/lib/api/auth";
-import { getPasswordError } from "@/lib/validation";
 import { NAVY, s, ToggleIcon } from "../../../../components/ScholarShared";
 
 interface SettingsSectionProps {
@@ -68,7 +65,13 @@ function SettingsSection({ title, badge, children, danger }: SettingsSectionProp
       }}
     >
       <div
-        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16 }}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          marginBottom: 16,
+        }}
       >
         <h3
           style={{
@@ -119,7 +122,14 @@ interface SettingsRowProps {
 function SettingsRow({ icon, label, desc, helper, action, on, disabled, saving, onToggle }: SettingsRowProps) {
   return (
     <div style={s.settingsRow}>
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 12, minWidth: 0 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          gap: 12,
+          minWidth: 0,
+        }}
+      >
         {icon && (
           <div
             style={{
@@ -144,7 +154,14 @@ function SettingsRow({ icon, label, desc, helper, action, on, disabled, saving, 
           {helper && <div style={{ fontSize: "0.76rem", color: "#5f6b7a", marginTop: 4 }}>{helper}</div>}
         </div>
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          flexShrink: 0,
+        }}
+      >
         {action}
         {saving && <Loader2 size={15} className="animate-spin text-muted-foreground" />}
         <button
@@ -233,23 +250,9 @@ export default function Settings() {
   const [contactVerifying, setContactVerifying] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
 
-  // Change password dialog state
+  // Change password & deactivate account drawer state
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [changingPassword, setChangingPassword] = useState(false);
-
-  // Deactivate account dialog state
   const [deactivateOpen, setDeactivateOpen] = useState(false);
-  const [deactivateReason, setDeactivateReason] = useState("");
-  const [deactivateConfirmText, setDeactivateConfirmText] = useState("");
-  const [deactivating, setDeactivating] = useState(false);
-  const [deactivateError, setDeactivateError] = useState<string | null>(null);
 
   const fetchSettings = useCallback(async () => {
     setLoading(true);
@@ -325,7 +328,11 @@ export default function Settings() {
     const prevTwoFactor = toggles.twoFactor;
     const prevMethod = toggles.twoFactorMethod;
 
-    setToggles((prev) => ({ ...prev, twoFactor: false, twoFactorMethod: null }));
+    setToggles((prev) => ({
+      ...prev,
+      twoFactor: false,
+      twoFactorMethod: null,
+    }));
     setSavingKeys((prev) => ({ ...prev, twoFactor: true }));
 
     try {
@@ -333,7 +340,11 @@ export default function Settings() {
       setToggles(updated);
       showToast("Two-factor authentication disabled.", "success");
     } catch (err) {
-      setToggles((prev) => ({ ...prev, twoFactor: prevTwoFactor, twoFactorMethod: prevMethod }));
+      setToggles((prev) => ({
+        ...prev,
+        twoFactor: prevTwoFactor,
+        twoFactorMethod: prevMethod,
+      }));
       const message = err instanceof Error ? err.message : "Failed to disable two-factor authentication.";
       showToast(message, "error");
     } finally {
@@ -453,98 +464,29 @@ export default function Settings() {
     }
   };
 
-  const openPasswordDialog = () => {
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-    setShowCurrentPassword(false);
-    setShowNewPassword(false);
-    setShowConfirmPassword(false);
-    setPasswordError(null);
-    setPasswordOpen(true);
-  };
-
-  const handlePasswordSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!currentPassword.trim()) {
-      setPasswordError("Please enter your current password.");
-      return;
-    }
-
-    const policyError = getPasswordError(newPassword);
-    if (policyError) {
-      setPasswordError(policyError);
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setPasswordError("New password and confirmation do not match.");
-      return;
-    }
-
-    if (currentPassword === newPassword) {
-      setPasswordError("New password must be different from your current password.");
-      return;
-    }
-
-    setChangingPassword(true);
-    setPasswordError(null);
-    try {
-      const res = await changeMyPassword({
-        current_password: currentPassword,
-        new_password: newPassword,
-      });
-      setToggles((prev) => ({ ...prev, passwordChangedAt: res.passwordChangedAt }));
-      setPasswordOpen(false);
-      showToast(res.message || "Password updated successfully.", "success");
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to update password.";
-      setPasswordError(message);
-    } finally {
-      setChangingPassword(false);
-    }
-  };
-
-  const openDeactivateDialog = () => {
-    setDeactivateReason("");
-    setDeactivateConfirmText("");
-    setDeactivateError(null);
-    setDeactivateOpen(true);
-  };
-
-  const handleDeactivateSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (deactivating) return;
-
-    if (deactivateConfirmText.trim().toUpperCase() !== "DEACTIVATE") {
-      setDeactivateError('Please type "DEACTIVATE" to confirm.');
-      return;
-    }
-
-    setDeactivating(true);
-    setDeactivateError(null);
-    try {
-      const trimmedReason = deactivateReason.trim();
-      const res = await deactivateMyAccount(trimmedReason ? { reason: trimmedReason } : {});
-      setDeactivateOpen(false);
-      showToast(res.message || "Your account has been deactivated.", "success");
-      await logout();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to deactivate account.";
-      setDeactivateError(message);
-    } finally {
-      setDeactivating(false);
-    }
-  };
-
   const syncBadge = loading ? "Syncing..." : loadError ? undefined : "Synced";
 
   return (
-    <div style={{ height: "100vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+    <div
+      style={{
+        height: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+      }}
+    >
       {/* ---------------- Page-level navbar ---------------- */}
       <PageHeader title="Settings" subtitle="Manage your notifications, security, and privacy." />
 
-      <div style={{ ...s.mainContent, padding: s.mainContent.padding, flexGrow: 1, minHeight: 0, overflowY: "auto" }}>
+      <div
+        style={{
+          ...s.mainContent,
+          padding: s.mainContent.padding,
+          flexGrow: 1,
+          minHeight: 0,
+          overflowY: "auto",
+        }}
+      >
         <div style={{ maxWidth: 760, margin: "0 auto", padding: "24px 4px 60px" }}>
           <SettingsSection title="Notifications" badge={syncBadge}>
             {loadError && (
@@ -562,7 +504,13 @@ export default function Settings() {
                   fontSize: "0.82rem",
                 }}
               >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
                   <Bell size={15} />
                   {loadError}
                 </span>
@@ -668,7 +616,14 @@ export default function Settings() {
               onToggle={() => void handleTwoFactorToggle()}
             />
             <div style={s.settingsRow}>
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 12, minWidth: 0 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 12,
+                  minWidth: 0,
+                }}
+              >
                 <div
                   style={{
                     width: 34,
@@ -694,7 +649,7 @@ export default function Settings() {
               </div>
               <button
                 type="button"
-                onClick={openPasswordDialog}
+                onClick={() => setPasswordOpen(true)}
                 disabled={loading || Boolean(loadError)}
                 style={{
                   ...s.settingsActionBtn,
@@ -720,7 +675,14 @@ export default function Settings() {
 
           <SettingsSection title="Account" badge={syncBadge}>
             <div style={s.settingsRow}>
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 12, minWidth: 0 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 12,
+                  minWidth: 0,
+                }}
+              >
                 <div
                   style={{
                     width: 34,
@@ -738,7 +700,14 @@ export default function Settings() {
                   <Mail size={16} />
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
                     <p style={{ ...s.settingsRowLabel, marginBottom: 0 }}>Email address</p>
                     {!loading &&
                       !loadError &&
@@ -801,7 +770,14 @@ export default function Settings() {
             </div>
 
             <div style={s.settingsRow}>
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 12, minWidth: 0 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 12,
+                  minWidth: 0,
+                }}
+              >
                 <div
                   style={{
                     width: 34,
@@ -819,7 +795,14 @@ export default function Settings() {
                   <Smartphone size={16} />
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
                     <p style={{ ...s.settingsRowLabel, marginBottom: 0 }}>Phone number</p>
                     {!loading &&
                       !loadError &&
@@ -900,7 +883,7 @@ export default function Settings() {
                   cursor: loading || loadError ? "not-allowed" : "pointer",
                 }}
                 disabled={loading || Boolean(loadError)}
-                onClick={openDeactivateDialog}
+                onClick={() => setDeactivateOpen(true)}
               >
                 Deactivate
               </button>
@@ -1120,121 +1103,13 @@ export default function Settings() {
         </DialogContent>
       </Dialog>
 
-      {/* ---------------- Change Password Dialog ---------------- */}
-      <Dialog open={passwordOpen} onOpenChange={setPasswordOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-navy">Change Password</DialogTitle>
-            <DialogDescription>
-              Use at least 8 characters with uppercase, lowercase, a number, and a special character.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={(e) => void handlePasswordSubmit(e)} className="grid gap-3.5 py-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="current-password">Current password</Label>
-              <div className="relative">
-                <Input
-                  id="current-password"
-                  type={showCurrentPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  placeholder="Enter your current password"
-                  value={currentPassword}
-                  onChange={(e) => {
-                    setCurrentPassword(e.target.value);
-                    if (passwordError) setPasswordError(null);
-                  }}
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  aria-label={showCurrentPassword ? "Hide current password" : "Show current password"}
-                  onClick={() => setShowCurrentPassword((v) => !v)}
-                  className="absolute inset-y-0 right-2.5 inline-flex items-center text-muted-foreground hover:text-foreground"
-                >
-                  {showCurrentPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div className="grid gap-1.5">
-              <Label htmlFor="new-password">New password</Label>
-              <div className="relative">
-                <Input
-                  id="new-password"
-                  type={showNewPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder="Enter your new password"
-                  value={newPassword}
-                  onChange={(e) => {
-                    setNewPassword(e.target.value);
-                    if (passwordError) setPasswordError(null);
-                  }}
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  aria-label={showNewPassword ? "Hide new password" : "Show new password"}
-                  onClick={() => setShowNewPassword((v) => !v)}
-                  className="absolute inset-y-0 right-2.5 inline-flex items-center text-muted-foreground hover:text-foreground"
-                >
-                  {showNewPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div className="grid gap-1.5">
-              <Label htmlFor="confirm-new-password">Confirm new password</Label>
-              <div className="relative">
-                <Input
-                  id="confirm-new-password"
-                  type={showConfirmPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder="Re-enter your new password"
-                  value={confirmPassword}
-                  onChange={(e) => {
-                    setConfirmPassword(e.target.value);
-                    if (passwordError) setPasswordError(null);
-                  }}
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
-                  onClick={() => setShowConfirmPassword((v) => !v)}
-                  className="absolute inset-y-0 right-2.5 inline-flex items-center text-muted-foreground hover:text-foreground"
-                >
-                  {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </div>
-
-            {passwordError && (
-              <div className="rounded-lg bg-bad-bg px-3 py-2 text-xs font-medium text-bad">{passwordError}</div>
-            )}
-
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={changingPassword}
-                onClick={() => setPasswordOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={changingPassword}>
-                {changingPassword ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" /> Updating...
-                  </>
-                ) : (
-                  "Update password"
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {/* ---------------- Change Password Drawer ---------------- */}
+      <ChangePasswordDrawer
+        open={passwordOpen}
+        onOpenChange={setPasswordOpen}
+        onPasswordChanged={(passwordChangedAt) => setToggles((prev) => ({ ...prev, passwordChangedAt }))}
+        onSuccessToast={(msg) => showToast(msg, "success")}
+      />
 
       {/* ---------------- Email / Phone Verification Dialog ---------------- */}
       <Dialog open={contactVerifyOpen} onOpenChange={setContactVerifyOpen}>
@@ -1326,76 +1201,17 @@ export default function Settings() {
         </DialogContent>
       </Dialog>
 
-      {/* ---------------- Deactivate Account Dialog ---------------- */}
-      <Dialog
+      {/* ---------------- Deactivate Account Drawer ---------------- */}
+      <DeactivateAccountDrawer
         open={deactivateOpen}
-        onOpenChange={(open) => {
-          if (!deactivating) setDeactivateOpen(open);
+        onOpenChange={setDeactivateOpen}
+        roleLabel="scholar"
+        recordSummary="profile and records"
+        onDeactivated={async () => {
+          await logout();
         }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Deactivate Account</DialogTitle>
-            <DialogDescription>
-              Your account status will be set to inactive and you will be signed out immediately. You will not be able
-              to log in until an administrator reactivates your account. Your scholar profile and records will remain
-              intact and will not be archived.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleDeactivateSubmit} className="space-y-4 py-1">
-            <div className="space-y-1.5">
-              <Label htmlFor="deactivate-reason">Reason (optional)</Label>
-              <Input
-                id="deactivate-reason"
-                type="text"
-                maxLength={500}
-                placeholder="Share why you are deactivating your account..."
-                value={deactivateReason}
-                onChange={(e) => setDeactivateReason(e.target.value)}
-                disabled={deactivating}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="deactivate-confirm">
-                Type <span className="font-semibold text-navy">DEACTIVATE</span> to confirm
-              </Label>
-              <Input
-                id="deactivate-confirm"
-                type="text"
-                autoComplete="off"
-                placeholder="DEACTIVATE"
-                value={deactivateConfirmText}
-                onChange={(e) => {
-                  setDeactivateConfirmText(e.target.value);
-                  if (deactivateError) setDeactivateError(null);
-                }}
-                disabled={deactivating}
-              />
-            </div>
-
-            {deactivateError && (
-              <div className="rounded-lg bg-bad-bg px-3 py-2 text-xs font-medium text-bad">{deactivateError}</div>
-            )}
-
-            <DialogFooter className="gap-2 pt-2">
-              <Button type="button" variant="ghost" disabled={deactivating} onClick={() => setDeactivateOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="destructive" disabled={deactivating}>
-                {deactivating ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" /> Deactivating...
-                  </>
-                ) : (
-                  "Deactivate Account"
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        onSuccessToast={(msg) => showToast(msg, "success")}
+      />
     </div>
   );
 }

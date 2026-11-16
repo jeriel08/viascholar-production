@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
@@ -14,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { useSocketEvent } from "@/contexts/SocketContext";
 import { ApiError } from "@/lib/api";
 import { type AcademicTermSettings, getAcademicTermSettings, updateAcademicTermSettings } from "@/lib/api/settings";
+import { TemporaryTermOverrideDrawer } from "./TemporaryTermOverrideDrawer";
 
 const MONTH_OPTIONS = [
   { value: "1", label: "January" },
@@ -30,8 +30,6 @@ const MONTH_OPTIONS = [
   { value: "12", label: "December" },
 ];
 
-const SEMESTER_OPTIONS = ["1st Semester", "2nd Semester", "Summer", "3rd Trimester"] as const;
-
 interface AcademicTermPolicyCardProps {
   canEdit?: boolean;
   className?: string;
@@ -43,19 +41,12 @@ export function AcademicTermPolicyCard({ canEdit = true, className = "" }: Acade
   const [saving, setSaving] = useState(false);
 
   const [rolloverMonth, setRolloverMonth] = useState("7");
-  const [manualAy, setManualAy] = useState("");
-  const [manualSem, setManualSem] = useState("1st Semester");
-  const [manualExpires, setManualExpires] = useState("");
-  const [showOverrideForm, setShowOverrideForm] = useState(false);
+  const [overrideDrawerOpen, setOverrideDrawerOpen] = useState(false);
   const [formError, setFormError] = useState("");
 
   const syncFromServer = useCallback((data: AcademicTermSettings) => {
     setTerm(data);
     setRolloverMonth(String(data.ay_rollover_month ?? 7));
-    setManualAy(data.manual_academic_year ?? "");
-    setManualSem(data.manual_semester ?? data.effective_semester ?? "1st Semester");
-    setManualExpires(data.manual_override_expires_at ?? "");
-    setShowOverrideForm(Boolean(data.is_manual_override_active));
   }, []);
 
   const loadTerm = useCallback(async () => {
@@ -125,38 +116,6 @@ export function AcademicTermPolicyCard({ canEdit = true, className = "" }: Acade
     }
   }
 
-  async function handleSaveOverride() {
-    if (!canEdit || saving) return;
-    const trimmedAy = manualAy.trim();
-    if (!/^\d{4}-\d{4}$/.test(trimmedAy)) {
-      setFormError("Academic Year override must use YYYY-YYYY format (e.g. 2026-2027).");
-      return;
-    }
-    const [y1, y2] = trimmedAy.split("-").map(Number);
-    if (y2 !== y1 + 1) {
-      setFormError("End year must immediately follow start year (e.g. 2026-2027).");
-      return;
-    }
-
-    setSaving(true);
-    setFormError("");
-    try {
-      const updated = await updateAcademicTermSettings({
-        manual_academic_year: trimmedAy,
-        manual_semester: manualSem,
-        manual_override_expires_at: manualExpires.trim() || null,
-      });
-      syncFromServer(updated);
-      toast.success("Manual Academic Term override saved.");
-    } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Failed to save manual term override.";
-      setFormError(msg);
-      toast.error(msg);
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function handleClearOverride() {
     if (!canEdit || saving) return;
     setSaving(true);
@@ -168,7 +127,6 @@ export function AcademicTermPolicyCard({ canEdit = true, className = "" }: Acade
         manual_override_expires_at: null,
       });
       syncFromServer(updated);
-      setShowOverrideForm(false);
       toast.success("Reverted to automatic calendar-based Academic Year.");
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Failed to clear manual override.";
@@ -338,63 +296,25 @@ export function AcademicTermPolicyCard({ canEdit = true, className = "" }: Acade
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setShowOverrideForm((v) => !v)}
+                    onClick={() => setOverrideDrawerOpen(true)}
                     className="h-8 text-xs"
                   >
-                    {showOverrideForm ? "Hide Override" : "Set Temporary Override"}
+                    Set Temporary Override
                   </Button>
                 </div>
               )}
             </div>
 
-            {canEdit && showOverrideForm && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-border bg-white p-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Academic Year</Label>
-                  <Input
-                    value={manualAy}
-                    onChange={(e) => setManualAy(e.target.value)}
-                    placeholder="e.g. 2026-2027"
-                    className="h-9 text-xs"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Semester</Label>
-                  <Select value={manualSem} onValueChange={setManualSem}>
-                    <SelectTrigger className="h-9 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {SEMESTER_OPTIONS.map((sem) => (
-                        <SelectItem key={sem} value={sem} className="text-xs">
-                          {sem}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Auto-Revert Date (Optional)</Label>
-                  <Input
-                    type="date"
-                    value={manualExpires}
-                    onChange={(e) => setManualExpires(e.target.value)}
-                    className="h-9 text-xs"
-                  />
-                </div>
-                <div className="sm:col-span-3 flex justify-end gap-2 pt-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={saving}
-                    onClick={handleSaveOverride}
-                    className="h-8.5 bg-[#0a4f42] hover:bg-[#083c32] text-white text-xs px-4"
-                  >
-                    {saving && <Loader2 className="size-3.5 mr-1.5 animate-spin" />}
-                    Save Manual Override
-                  </Button>
-                </div>
-              </div>
+            {canEdit && term && (
+              <TemporaryTermOverrideDrawer
+                open={overrideDrawerOpen}
+                onOpenChange={setOverrideDrawerOpen}
+                initialAcademicYear={term.manual_academic_year ?? term.effective_academic_year ?? ""}
+                initialSemester={term.manual_semester ?? term.effective_semester ?? "1st Semester"}
+                initialExpiresAt={term.manual_override_expires_at ?? ""}
+                isOverrideActive={Boolean(term.is_manual_override_active)}
+                onSaved={syncFromServer}
+              />
             )}
           </>
         )}
