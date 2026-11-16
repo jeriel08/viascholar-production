@@ -83,17 +83,31 @@ export function EnrollmentAuditSummaryCard({
 
         {auditResult && auditResult.flags.length > 0 && (
           <div className="space-y-2">
-            {auditResult.flags.map((flag) => (
-              <div
-                key={flag}
-                className="bg-amber-50/80 border border-amber-200/80 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950"
-              >
-                <Info className="size-4 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-semibold">{flag.replace(/_/g, " ")}</span>
+            {auditResult.flags.map((flag) => {
+              const displayLabel = flag.startsWith("RECONCILIATION_FLAG:")
+                ? `Document Mismatch: ${flag.slice("RECONCILIATION_FLAG:".length)}`
+                : flag.replace(/_/g, " ");
+              const isMismatch = flag.startsWith("RECONCILIATION_FLAG:");
+              return (
+                <div
+                  key={flag}
+                  className={`rounded-xl p-3 flex items-start gap-2.5 text-xs ${
+                    isMismatch
+                      ? "bg-rose-50/90 border border-rose-200 text-rose-950"
+                      : "bg-amber-50/80 border border-amber-200/80 text-amber-950"
+                  }`}
+                >
+                  {isMismatch ? (
+                    <AlertTriangle className="size-4 text-rose-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <Info className="size-4 text-amber-600 shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    <span className="font-semibold">{displayLabel}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

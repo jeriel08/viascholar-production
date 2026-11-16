@@ -78,6 +78,8 @@ export interface CrossDocReconciliation {
   is_match: boolean;
   student_id_match?: boolean;
   student_name_match?: boolean;
+  academic_year_match?: boolean;
+  semester_match?: boolean;
   confidence_score: number;
   mismatches: string[];
 }

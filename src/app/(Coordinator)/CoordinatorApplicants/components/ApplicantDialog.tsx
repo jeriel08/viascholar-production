@@ -1,7 +1,16 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
-import { AlertCircle, ArrowRight, CalendarClock, FileSignature, FileText, RotateCcw, X } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CalendarClock,
+  FileCheck2,
+  FileSignature,
+  FileText,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Applicant, Stage } from "@/components/Coordinatorshared";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +25,7 @@ import { ApplicantEligibilityBanner } from "./ApplicantEligibilityBanner";
 import { ApplicantMobileDrawer } from "./ApplicantMobileDrawer";
 import { acceptWarning, getStageVariant } from "./applicant-helpers";
 import { DocumentVerifyDialog } from "./DocumentVerifyDialog";
+import { findPrimaryVerifyDocument, hasVerifiedApplicantDoc } from "./document-helpers";
 
 interface ApplicantDialogProps {
   applicant: Applicant | null;
@@ -96,14 +106,18 @@ export function ApplicantDialog({
   const hasConfirmedDocs = Boolean(
     loadedDocs?.some((d) => d.status === "STUDENT_CONFIRMED" || d.status === "VERIFIED"),
   );
-  const canPassToInterview = !isDocsLoading && !hasNoDocs && hasConfirmedDocs;
+  const hasVerifiedDocs = hasVerifiedApplicantDoc(loadedDocs);
+  const primaryVerifyDoc = findPrimaryVerifyDocument(loadedDocs);
+  const isPreInterviewStage = applicant?.stage === "Submitted" || applicant?.stage === "Under review";
+  const canProceedPostVerify =
+    applicant?.stage === "Interview" || (Boolean(isPreInterviewStage) && !isDocsLoading && hasVerifiedDocs);
   const isPastInterview =
     (applicant?.stage as string) === "Endorsed" ||
     (applicant?.stage as string) === "Accepted" ||
     (applicant?.stage as string) === "Approved" ||
     (applicant?.stage as string) === "Scholar" ||
     (applicant?.stage as string) === "Rejected";
-  const canSchedule = Boolean(applicant) && !isPastInterview && applicant?.stage === "Interview";
+  const canSchedule = Boolean(applicant) && !isPastInterview && canProceedPostVerify;
   const isMobile = useIsMobile();
 
   return (
@@ -121,9 +135,11 @@ export function ApplicantDialog({
             setVerifyingDoc={setVerifyingDoc}
             handleVerifyDone={handleVerifyDone}
             canSchedule={canSchedule}
-            canPassToInterview={canPassToInterview}
+            canProceedPostVerify={canProceedPostVerify}
             hasNoDocs={hasNoDocs}
             hasConfirmedDocs={hasConfirmedDocs}
+            hasVerifiedDocs={hasVerifiedDocs}
+            primaryVerifyDoc={primaryVerifyDoc}
             isDocsLoading={isDocsLoading}
             acting={acting}
             actionError={actionError}
@@ -231,68 +247,74 @@ export function ApplicantDialog({
                         </Button>
                       )}
 
-                      {/* Pass to Interview button (only in Submitted or Under review stages) */}
-                      {(applicant.stage === "Submitted" || applicant.stage === "Under review") && (
+                      {/* Verify Document step (before academic document is verified) */}
+                      {isPreInterviewStage && !hasVerifiedDocs && (
                         <div className="flex flex-col gap-2">
                           {hasNoDocs && !isDocsLoading && (
                             <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-300">
                               <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                              <span>Cannot pass applicant to interview: No documents have been submitted yet.</span>
+                              <span>Cannot verify document: No documents have been submitted yet.</span>
                             </div>
                           )}
                           {!hasNoDocs && !hasConfirmedDocs && !isDocsLoading && (
                             <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-300">
                               <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
                               <span>
-                                Cannot pass applicant to interview: Submitted document(s) have not been confirmed by the
-                                applicant yet (awaiting student review).
+                                Submitted document(s) have not been confirmed by the applicant yet (awaiting student
+                                review).
                               </span>
                             </div>
                           )}
                           <Button
                             type="button"
                             className="h-10 text-sm!"
-                            disabled={acting || !canPassToInterview}
+                            disabled={acting || isDocsLoading || hasNoDocs || !hasConfirmedDocs || !primaryVerifyDoc}
                             title={
                               hasNoDocs
                                 ? "Applicant has not submitted any documents yet"
                                 : !hasConfirmedDocs
                                   ? "Applicant must review and confirm their document first"
-                                  : undefined
+                                  : "Open the document viewer to confirm and verify Form 9 / TOR"
                             }
-                            onClick={async () => {
-                              try {
-                                await onMoveStage(applicant.id, "Interview");
-                                setScheduling(true);
-                              } catch {
-                                // Handled by actionError in parent
-                              }
+                            onClick={() => {
+                              if (primaryVerifyDoc) setVerifyingDoc(primaryVerifyDoc);
                             }}
                           >
-                            Pass to Interview
+                            <FileCheck2 className="size-4" />
+                            Verify Document
                             <ArrowRight className="size-4" />
                           </Button>
                         </div>
                       )}
 
                       {/* Accept / Endorse Applicant button */}
-                      {applicant.stage === "Interview" && (
-                        <Button
-                          type="button"
-                          className="h-10 text-sm!"
-                          disabled={acting}
-                          onClick={() => {
-                            const warning = acceptWarning(applicant.hasInterview, applicant.interviewAt);
-                            if (warning) {
-                              setAcceptWarningText(warning);
-                            } else {
-                              onMoveStage(applicant.id, "Endorsed");
-                            }
-                          }}
-                        >
-                          Accept applicant
-                          <ArrowRight className="size-4" />
-                        </Button>
+                      {canProceedPostVerify && (
+                        <>
+                          {!hasVerifiedDocs && !isDocsLoading && (
+                            <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-300">
+                              <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                              <span>
+                                Verify the applicant&apos;s Form 9 / TOR document before endorsing or accepting.
+                              </span>
+                            </div>
+                          )}
+                          <Button
+                            type="button"
+                            className="h-10 text-sm!"
+                            disabled={acting || (!isDocsLoading && !hasVerifiedDocs)}
+                            onClick={() => {
+                              const warning = acceptWarning(applicant.hasInterview, applicant.interviewAt);
+                              if (warning) {
+                                setAcceptWarningText(warning);
+                              } else {
+                                onMoveStage(applicant.id, "Endorsed");
+                              }
+                            }}
+                          >
+                            Accept applicant
+                            <ArrowRight className="size-4" />
+                          </Button>
+                        </>
                       )}
 
                       {/* Reject Application */}

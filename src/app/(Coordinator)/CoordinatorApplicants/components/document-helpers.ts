@@ -62,3 +62,31 @@ export function initialDocSummary(doc: ScholarDocument): { academicYear: string;
     generalAverage: ga !== null && ga !== undefined ? String(ga) : "",
   };
 }
+
+const GRADE_DOC_TYPES = new Set([
+  "FORM_138",
+  "FORM 138 / FORM 9",
+  "TOR",
+  "TRANSCRIPT_OF_RECORDS",
+  "REPORT_CARD",
+  "CERTIFICATE_OF_GRADES",
+  "CERTIFICATE OF GRADES",
+  "CCG",
+]);
+
+export function hasVerifiedApplicantDoc(docs: ScholarDocument[] | null): boolean {
+  return Boolean(docs?.some((d) => d.status === "VERIFIED"));
+}
+
+export function findPrimaryVerifyDocument(docs: ScholarDocument[] | null): ScholarDocument | null {
+  if (!docs || docs.length === 0) return null;
+  const isGradeDoc = (d: ScholarDocument) => GRADE_DOC_TYPES.has((d.document_type || "").trim().toUpperCase());
+
+  return (
+    docs.find((d) => d.status === "STUDENT_CONFIRMED" && isGradeDoc(d)) ||
+    docs.find((d) => d.status === "STUDENT_CONFIRMED") ||
+    docs.find((d) => d.status !== "VERIFIED" && isGradeDoc(d)) ||
+    docs.find((d) => d.status !== "VERIFIED") ||
+    docs[0]
+  );
+}

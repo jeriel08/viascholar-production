@@ -1,18 +1,27 @@
 "use client";
 
-import { AlertCircle, ArrowRight, CalendarClock, FileSignature, FileText, RotateCcw, User, X } from "lucide-react";
-import { useState } from "react";
 import { cn } from "cn";
+import {
+  AlertCircle,
+  ArrowRight,
+  CalendarClock,
+  FileCheck2,
+  FileSignature,
+  FileText,
+  RotateCcw,
+  User,
+  X,
+} from "lucide-react";
+import { useState } from "react";
 import type { Applicant, Stage } from "@/components/Coordinatorshared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { Separator } from "@/components/ui/separator";
 import type { ScholarDocument } from "@/lib/api/documents";
 import { ApplicantDocumentsList } from "./ApplicantDocumentsList";
 import { ApplicantEligibilityBanner } from "./ApplicantEligibilityBanner";
-import { acceptWarning, getStageVariant } from "./applicant-helpers";
 import { ApplicantMobileOverview } from "./ApplicantMobileOverview";
+import { acceptWarning, getStageVariant } from "./applicant-helpers";
 import { DocumentVerifyContent } from "./DocumentVerifyContent";
 
 export interface ApplicantMobileDrawerProps {
@@ -26,9 +35,11 @@ export interface ApplicantMobileDrawerProps {
   setVerifyingDoc: (doc: ScholarDocument | null) => void;
   handleVerifyDone: (stage?: Stage) => void;
   canSchedule: boolean;
-  canPassToInterview: boolean;
+  canProceedPostVerify: boolean;
   hasNoDocs: boolean;
   hasConfirmedDocs: boolean;
+  hasVerifiedDocs: boolean;
+  primaryVerifyDoc: ScholarDocument | null;
   isDocsLoading: boolean;
   acting: boolean;
   actionError: string | null;
@@ -55,9 +66,11 @@ export function ApplicantMobileDrawer({
   setVerifyingDoc,
   handleVerifyDone,
   canSchedule,
-  canPassToInterview,
+  canProceedPostVerify,
   hasNoDocs,
   hasConfirmedDocs,
+  hasVerifiedDocs,
+  primaryVerifyDoc,
   isDocsLoading,
   acting,
   actionError,
@@ -102,15 +115,17 @@ export function ApplicantMobileDrawer({
                     >
                       {applicant.stage}
                     </Badge>
-                    {applicant.stage === "Accepted" && applicant.hasContract && applicant.contractStatus === "PENDING" && (
-                      <Badge
-                        variant="outline"
-                        className="inline-flex items-center gap-1 h-5 px-1.5 text-[0.65rem] font-medium border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-300"
-                      >
-                        <FileSignature className="size-3 text-amber-600 dark:text-amber-400" />
-                        Signing Contract
-                      </Badge>
-                    )}
+                    {applicant.stage === "Accepted" &&
+                      applicant.hasContract &&
+                      applicant.contractStatus === "PENDING" && (
+                        <Badge
+                          variant="outline"
+                          className="inline-flex items-center gap-1 h-5 px-1.5 text-[0.65rem] font-medium border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-300"
+                        >
+                          <FileSignature className="size-3 text-amber-600 dark:text-amber-400" />
+                          Signing Contract
+                        </Badge>
+                      )}
                   </div>
                   <p className="truncate text-[0.68rem] text-slate-500">
                     {applicant.course} · {applicant.year}
@@ -204,13 +219,13 @@ export function ApplicantMobileDrawer({
                 </Button>
               )}
 
-              {/* Pass to Interview button */}
-              {(applicant.stage === "Submitted" || applicant.stage === "Under review") && (
+              {/* Verify Document step (before academic document is verified) */}
+              {(applicant.stage === "Submitted" || applicant.stage === "Under review") && !hasVerifiedDocs && (
                 <div className="flex flex-col gap-2">
                   {hasNoDocs && !isDocsLoading && (
                     <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[0.72rem] text-amber-800">
                       <AlertCircle className="size-3.5 shrink-0 text-amber-600" />
-                      <span>Cannot pass to interview: No documents submitted yet.</span>
+                      <span>Cannot verify document: No documents submitted yet.</span>
                     </div>
                   )}
                   {!hasNoDocs && !hasConfirmedDocs && !isDocsLoading && (
@@ -222,40 +237,44 @@ export function ApplicantMobileDrawer({
                   <Button
                     type="button"
                     className="h-10 text-xs font-semibold bg-navy text-white hover:bg-navy/90"
-                    disabled={acting || !canPassToInterview}
-                    onClick={async () => {
-                      try {
-                        await onMoveStage(applicant.id, "Interview");
-                        setScheduling(true);
-                      } catch {
-                        // Handled by actionError in parent
-                      }
+                    disabled={acting || isDocsLoading || hasNoDocs || !hasConfirmedDocs || !primaryVerifyDoc}
+                    onClick={() => {
+                      if (primaryVerifyDoc) setVerifyingDoc(primaryVerifyDoc);
                     }}
                   >
-                    Pass to Interview
+                    <FileCheck2 className="size-4" />
+                    Verify Document
                     <ArrowRight className="size-4" />
                   </Button>
                 </div>
               )}
 
               {/* Accept / Endorse Applicant button */}
-              {applicant.stage === "Interview" && (
-                <Button
-                  type="button"
-                  className="h-10 text-xs font-semibold bg-navy text-white hover:bg-navy/90"
-                  disabled={acting}
-                  onClick={() => {
-                    const warning = acceptWarning(applicant.hasInterview, applicant.interviewAt);
-                    if (warning) {
-                      setAcceptWarningText(warning);
-                    } else {
-                      onMoveStage(applicant.id, "Endorsed");
-                    }
-                  }}
-                >
-                  Accept applicant
-                  <ArrowRight className="size-4" />
-                </Button>
+              {canProceedPostVerify && (
+                <>
+                  {!hasVerifiedDocs && !isDocsLoading && (
+                    <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[0.72rem] text-amber-800">
+                      <AlertCircle className="size-3.5 shrink-0 text-amber-600" />
+                      <span>Verify the applicant&apos;s Form 9 / TOR document first.</span>
+                    </div>
+                  )}
+                  <Button
+                    type="button"
+                    className="h-10 text-xs font-semibold bg-navy text-white hover:bg-navy/90"
+                    disabled={acting || (!isDocsLoading && !hasVerifiedDocs)}
+                    onClick={() => {
+                      const warning = acceptWarning(applicant.hasInterview, applicant.interviewAt);
+                      if (warning) {
+                        setAcceptWarningText(warning);
+                      } else {
+                        onMoveStage(applicant.id, "Endorsed");
+                      }
+                    }}
+                  >
+                    Accept applicant
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </>
               )}
 
               {/* Reject Application */}

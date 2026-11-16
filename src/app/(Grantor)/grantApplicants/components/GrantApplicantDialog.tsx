@@ -5,6 +5,7 @@ import {
   ArrowRight,
   CalendarClock,
   Eye,
+  FileCheck2,
   FileSignature,
   FileText,
   Loader2,
@@ -21,6 +22,10 @@ import {
   gwaSourceTitle,
 } from "@/app/(Coordinator)/CoordinatorApplicants/components/applicant-helpers";
 import { DocumentVerifyDialog } from "@/app/(Coordinator)/CoordinatorApplicants/components/DocumentVerifyDialog";
+import {
+  findPrimaryVerifyDocument,
+  hasVerifiedApplicantDoc,
+} from "@/app/(Coordinator)/CoordinatorApplicants/components/document-helpers";
 import { ScheduleMeetingDialog } from "@/app/(Grantor)/grantMeeting/components/ScheduleMeetingDialog";
 import type { Applicant, Stage } from "@/components/Coordinatorshared";
 import { Badge } from "@/components/ui/badge";
@@ -149,7 +154,14 @@ export function GrantApplicantDialog({
   const hasConfirmedDocs = Boolean(
     loadedDocs?.some((d) => d.status === "STUDENT_CONFIRMED" || d.status === "VERIFIED"),
   );
-  const canSchedule = Boolean(applicant) && (applicant?.stage === "Endorsed" || applicant?.stage === "Interview");
+  const hasVerifiedDocs = hasVerifiedApplicantDoc(loadedDocs);
+  const primaryVerifyDoc = findPrimaryVerifyDocument(loadedDocs);
+  const isPreInterviewStage = applicant?.stage === "Submitted" || applicant?.stage === "Under review";
+  const canProceedPostVerify =
+    applicant?.stage === "Endorsed" ||
+    applicant?.stage === "Interview" ||
+    (Boolean(isPreInterviewStage) && !isDocsLoading && hasVerifiedDocs);
+  const canSchedule = Boolean(applicant) && canProceedPostVerify;
 
   return (
     <>
@@ -221,23 +233,38 @@ export function GrantApplicantDialog({
                 <div className="flex h-full flex-col overflow-hidden lg:col-span-7">
                   <div className="flex-1 overflow-y-auto">
                     <div className="space-y-5 p-6">
-                      {(applicant.stage === "Submitted" || applicant.stage === "Under review") && (
+                      {(applicant.stage === "Submitted" ||
+                        applicant.stage === "Under review" ||
+                        applicant.stage === "Interview" ||
+                        applicant.stage === "Endorsed") && (
                         <>
                           {hasNoDocs && !isDocsLoading && (
                             <div className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
                               <AlertCircle className="size-4 shrink-0" />
-                              <span>Cannot pass applicant to interview: No documents have been submitted yet.</span>
+                              <span>No academic documents have been submitted by this applicant yet.</span>
                             </div>
                           )}
                           {!hasNoDocs && !hasConfirmedDocs && !isDocsLoading && (
                             <div className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
                               <AlertCircle className="size-4 shrink-0" />
                               <span>
-                                Cannot pass applicant to interview: Submitted document(s) have not been confirmed by the
-                                applicant yet (awaiting student review).
+                                Submitted document(s) have not been confirmed by the applicant yet (awaiting student
+                                review).
                               </span>
                             </div>
                           )}
+                          {!hasNoDocs &&
+                            hasConfirmedDocs &&
+                            !hasVerifiedDocs &&
+                            !isDocsLoading &&
+                            (applicant.stage === "Interview" || applicant.stage === "Endorsed") && (
+                              <div className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+                                <AlertCircle className="size-4 shrink-0" />
+                                <span>
+                                  Academic document(s) (Form 9 / TOR) must be verified before approving this applicant.
+                                </span>
+                              </div>
+                            )}
                         </>
                       )}
 
@@ -455,49 +482,64 @@ export function GrantApplicantDialog({
                             </Button>
                           )}
 
-                          {(applicant.stage === "Submitted" || applicant.stage === "Under review") && (
+                          {isPreInterviewStage && !hasVerifiedDocs && (
                             <Button
                               type="button"
                               className="h-9.5 rounded-xl px-5 text-xs! font-medium gap-1.5"
-                              disabled={acting || isDocsLoading || hasNoDocs || !hasConfirmedDocs}
+                              disabled={acting || isDocsLoading || hasNoDocs || !hasConfirmedDocs || !primaryVerifyDoc}
                               title={
                                 hasNoDocs
                                   ? "Applicant has not submitted any documents yet"
                                   : !hasConfirmedDocs
                                     ? "Applicant must review and confirm their document first"
-                                    : undefined
+                                    : "Open the document viewer to confirm and verify Form 9 / TOR"
                               }
-                              onClick={async () => {
-                                try {
-                                  await onMoveStage(applicant.id, "Interview");
-                                  setScheduling(true);
-                                } catch {
-                                  // Handled by actionError in parent
-                                }
+                              onClick={() => {
+                                if (primaryVerifyDoc) setVerifyingDoc(primaryVerifyDoc);
                               }}
                             >
-                              Pass to Interview
+                              <FileCheck2 className="size-3.5" />
+                              Verify Document
                               <ArrowRight className="size-3.5" />
                             </Button>
                           )}
 
-                          {(applicant.stage === "Interview" || applicant.stage === "Endorsed") && (
-                            <Button
-                              type="button"
-                              className="h-9.5 rounded-xl px-5 text-xs! font-semibold gap-1.5 bg-[#1b4332] hover:bg-[#143225] text-white shadow-xs"
-                              disabled={acting}
-                              onClick={() => {
-                                const warning = acceptWarning(applicant.hasInterview, applicant.interviewAt);
-                                if (warning) {
-                                  setAcceptWarningText(warning);
-                                } else {
-                                  onMoveStage(applicant.id, "Accepted");
+                          {canProceedPostVerify && (
+                            <>
+                              {!hasVerifiedDocs && !isDocsLoading && primaryVerifyDoc && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  className="h-9.5 rounded-xl px-4 text-xs! font-medium gap-1.5"
+                                  disabled={acting || !hasConfirmedDocs}
+                                  onClick={() => setVerifyingDoc(primaryVerifyDoc)}
+                                >
+                                  <FileCheck2 className="size-3.5" />
+                                  Verify Document
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                className="h-9.5 rounded-xl px-5 text-xs! font-semibold gap-1.5 bg-[#1b4332] hover:bg-[#143225] text-white shadow-xs"
+                                disabled={acting || isDocsLoading || !hasVerifiedDocs}
+                                title={
+                                  !hasVerifiedDocs
+                                    ? "Uploaded academic document(s) (Form 9 / TOR) must be verified before approval"
+                                    : undefined
                                 }
-                              }}
-                            >
-                              Accept applicant
-                              <ArrowRight className="size-3.5" />
-                            </Button>
+                                onClick={() => {
+                                  const warning = acceptWarning(applicant.hasInterview, applicant.interviewAt);
+                                  if (warning) {
+                                    setAcceptWarningText(warning);
+                                  } else {
+                                    onMoveStage(applicant.id, "Accepted");
+                                  }
+                                }}
+                              >
+                                Accept applicant
+                                <ArrowRight className="size-3.5" />
+                              </Button>
+                            </>
                           )}
                         </div>
                       </div>
