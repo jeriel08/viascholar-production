@@ -32,7 +32,7 @@ export function GrantorAppealDrawer({ report, open, onClose, onReviewed }: Grant
       (rawAppealDocUrl.startsWith("http://") ||
         rawAppealDocUrl.startsWith("https://") ||
         rawAppealDocUrl.startsWith("blob:") ||
-        rawAppealDocUrl.startsWith("data:"))
+        rawAppealDocUrl.startsWith("data:")),
   );
   const appealDocUrl = isAppealDocUrlValid ? rawAppealDocUrl : null;
   const isPending = report.appeal_status === "PENDING_GRANTOR";

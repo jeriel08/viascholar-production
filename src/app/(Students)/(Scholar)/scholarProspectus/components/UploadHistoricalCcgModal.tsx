@@ -38,11 +38,11 @@ export function UploadHistoricalCcgModal({ open, onOpenChange, onSuccess }: Uplo
       const formData = new FormData();
       formData.append("files", file);
 
-      const res = await timeExtraction(
-        "Historical CCG",
-        () => uploadHistoricalCcg(formData),
-        { files: [file], fileName: file.name, fileSize: file.size }
-      );
+      const res = await timeExtraction("Historical CCG", () => uploadHistoricalCcg(formData), {
+        files: [file],
+        fileName: file.name,
+        fileSize: file.size,
+      });
       setResultSummary({
         creditedCount: res.matched_credited?.length || 0,
         unmappedCount: res.unmapped_items?.length || 0,

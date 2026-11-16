@@ -4,8 +4,10 @@ import { useCallback, useContext, useEffect, useState } from "react";
 import type { ActiveScholar } from "@/components/Coordinatorshared";
 import { SocketContext } from "@/contexts/SocketContext";
 import {
+  type AcademicChangeRequest,
   getCoordinatorActiveScholars,
   getCoordinatorPendingBaselines,
+  listAcademicChangeRequests,
   type PendingBaselineItem,
 } from "@/lib/api/baseline";
 import { getPendingDocuments, type ScholarDocument } from "@/lib/api/documents";
@@ -29,6 +31,9 @@ export function useCoordinatorMonitorData() {
 
   const [gradeDocs, setGradeDocs] = useState<ScholarDocument[]>([]);
   const [loadingGradeDocs, setLoadingGradeDocs] = useState(true);
+
+  const [changeRequestItems, setChangeRequestItems] = useState<AcademicChangeRequest[]>([]);
+  const [loadingChangeRequests, setLoadingChangeRequests] = useState(true);
 
   const fetchActiveScholars = useCallback(async () => {
     try {
@@ -92,12 +97,25 @@ export function useCoordinatorMonitorData() {
     }
   }, []);
 
+  const fetchChangeRequests = useCallback(async () => {
+    try {
+      setLoadingChangeRequests(true);
+      const data = await listAcademicChangeRequests();
+      setChangeRequestItems(data || []);
+    } catch (err) {
+      console.error("Failed to load academic change requests:", err);
+    } finally {
+      setLoadingChangeRequests(false);
+    }
+  }, []);
+
   const refreshAll = useCallback(() => {
     fetchActiveScholars();
     fetchPendingBaselines();
     fetchPendingEnrollments();
     fetchPendingGradeDocs();
-  }, [fetchActiveScholars, fetchPendingBaselines, fetchPendingEnrollments, fetchPendingGradeDocs]);
+    fetchChangeRequests();
+  }, [fetchActiveScholars, fetchPendingBaselines, fetchPendingEnrollments, fetchPendingGradeDocs, fetchChangeRequests]);
 
   useEffect(() => {
     refreshAll();
@@ -123,6 +141,8 @@ export function useCoordinatorMonitorData() {
     socket.on("document:confirmed_by_applicant", handleRefresh);
     socket.on("document:verified", handleRefresh);
     socket.on("document:changes_requested", handleRefresh);
+    socket.on("academic_change:requested", handleRefresh);
+    socket.on("academic_change:reviewed", handleRefresh);
 
     return () => {
       socket.off("baseline:submitted_for_review", handleRefresh);
@@ -141,6 +161,8 @@ export function useCoordinatorMonitorData() {
       socket.off("document:confirmed_by_applicant", handleRefresh);
       socket.off("document:verified", handleRefresh);
       socket.off("document:changes_requested", handleRefresh);
+      socket.off("academic_change:requested", handleRefresh);
+      socket.off("academic_change:reviewed", handleRefresh);
     };
   }, [socket, refreshAll]);
 
@@ -155,6 +177,8 @@ export function useCoordinatorMonitorData() {
     loadingEnrollments,
     gradeDocs,
     loadingGradeDocs,
+    changeRequestItems,
+    loadingChangeRequests,
     refreshAll,
   };
 }

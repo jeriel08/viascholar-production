@@ -504,3 +504,139 @@ export interface CoordinatorScholarDetails {
 export async function getCoordinatorScholarDetails(scholarProfileId: number): Promise<CoordinatorScholarDetails> {
   return apiGet<CoordinatorScholarDetails>(`${B}/coordinator/scholars/${scholarProfileId}/details`);
 }
+
+// ==========================================
+// PROGRAM SHIFT & SCHOOL TRANSFER REQUESTS
+// ==========================================
+
+export type AcademicChangeType = "PROGRAM_SHIFT" | "SCHOOL_TRANSFER" | "BOTH";
+export type AcademicChangeStatus = "PENDING_GRANTOR" | "APPROVED" | "DENIED" | "CANCELLED";
+
+export interface AcademicChangeRequest {
+  request_id: number;
+  scholar_profile_id: number;
+  change_type: AcademicChangeType;
+  current_course_of_study?: string | null;
+  current_school_id?: number | null;
+  current_school_name?: string | null;
+  requested_program_id?: number | null;
+  requested_course_of_study?: string | null;
+  requested_school_id?: number | null;
+  requested_school_name?: string | null;
+  effective_academic_year?: string | null;
+  effective_semester?: string | null;
+  reason: string;
+  supporting_document_id?: number | null;
+  status: AcademicChangeStatus;
+  reviewed_by_user_id?: number | null;
+  reviewed_at?: string | null;
+  decision_notes?: string | null;
+  created_at: string;
+  updated_at: string;
+  scholar_profile?: {
+    profile_id: number;
+    user_id: number;
+    first_name: string;
+    middle_name?: string | null;
+    last_name: string;
+    student_number?: string | null;
+    course_of_study?: string | null;
+    school_name?: string | null;
+    school_id?: number | null;
+    current_year_level?: number | null;
+    academic_baseline_status: string;
+    user?: { email: string } | null;
+    prospectus?: {
+      prospectus_id: number;
+      course_name: string;
+      course_code?: string | null;
+      is_frozen: boolean;
+      status: string;
+    } | null;
+  };
+  requested_program?: {
+    program_id: number;
+    program_code: string;
+    program_name: string;
+    category?: string | null;
+  } | null;
+  supporting_document?: {
+    document_id: number;
+    file_name: string;
+    file_url: string;
+    file_type: string;
+    file_size?: string | null;
+    uploaded_at: string;
+  } | null;
+  reviewed_by?: {
+    user_id: number;
+    email: string;
+    role: string;
+    employee?: {
+      first_name: string;
+      last_name: string;
+      title?: string | null;
+    } | null;
+  } | null;
+}
+
+export async function getMyAcademicChangeRequests(): Promise<AcademicChangeRequest[]> {
+  return apiGet<AcademicChangeRequest[]>(`${B}/change-requests/me`);
+}
+
+export interface SubmitAcademicChangeInput {
+  change_type: AcademicChangeType;
+  requested_program_id?: number;
+  requested_course_of_study?: string;
+  requested_school_id?: number;
+  requested_school_name?: string;
+  effective_academic_year?: string;
+  effective_semester?: string;
+  reason: string;
+  file?: File | null;
+}
+
+export async function submitAcademicChangeRequest(input: SubmitAcademicChangeInput): Promise<AcademicChangeRequest> {
+  const form = new FormData();
+  form.append("change_type", input.change_type);
+  form.append("reason", input.reason.trim());
+  if (input.requested_program_id) form.append("requested_program_id", String(input.requested_program_id));
+  if (input.requested_course_of_study?.trim()) {
+    form.append("requested_course_of_study", input.requested_course_of_study.trim());
+  }
+  if (input.requested_school_id) form.append("requested_school_id", String(input.requested_school_id));
+  if (input.requested_school_name?.trim()) {
+    form.append("requested_school_name", input.requested_school_name.trim());
+  }
+  if (input.effective_academic_year?.trim()) {
+    form.append("effective_academic_year", input.effective_academic_year.trim());
+  }
+  if (input.effective_semester?.trim()) {
+    form.append("effective_semester", input.effective_semester.trim());
+  }
+  if (input.file) {
+    const fileToUpload = await compressDocumentImage(input.file);
+    form.append("file", fileToUpload);
+  }
+  return apiPost<AcademicChangeRequest>(`${B}/change-requests`, form);
+}
+
+export async function cancelAcademicChangeRequest(requestId: number): Promise<AcademicChangeRequest> {
+  return apiPost<AcademicChangeRequest>(`${B}/change-requests/${requestId}/cancel`, {});
+}
+
+export async function listAcademicChangeRequests(status?: AcademicChangeStatus): Promise<AcademicChangeRequest[]> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  return apiGet<AcademicChangeRequest[]>(`${B}/change-requests${query}`);
+}
+
+export async function reviewAcademicChangeRequest(
+  requestId: number,
+  decision: "APPROVED" | "DENIED",
+  decisionNotes?: string,
+): Promise<AcademicChangeRequest> {
+  return apiPost<AcademicChangeRequest>(`${B}/change-requests/${requestId}/review`, {
+    decision,
+    ...(decisionNotes?.trim() ? { decision_notes: decisionNotes.trim() } : {}),
+  });
+}

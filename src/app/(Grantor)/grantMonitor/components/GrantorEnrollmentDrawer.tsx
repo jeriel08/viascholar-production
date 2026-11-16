@@ -82,7 +82,7 @@ export function GrantorEnrollmentDrawer({ enrollmentId, open, onClose, onReviewe
       (rawDocUrl.startsWith("http://") ||
         rawDocUrl.startsWith("https://") ||
         rawDocUrl.startsWith("blob:") ||
-        rawDocUrl.startsWith("data:"))
+        rawDocUrl.startsWith("data:")),
   );
   const activeDocUrl = isValidDocUrl ? rawDocUrl : null;
   const isEndorsed =

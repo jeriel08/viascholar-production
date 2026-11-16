@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Clock, FileUp, History, Lock, Pencil, Send } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, Clock, FileUp, History, Lock, Pencil, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,10 +9,12 @@ interface ProspectusHeaderProps {
   baselineStatus: string;
   isFrozen: boolean;
   totalSubjects: number;
+  hasPendingChangeRequest?: boolean;
   onUploadProspectus: () => void;
   onUploadHistoricalCcg: () => void;
   onEditSubjects: () => void;
   onSubmitForReview: () => void;
+  onRequestAcademicChange: () => void;
   submittingReview: boolean;
 }
 
@@ -20,10 +22,12 @@ export function ProspectusHeader({
   baselineStatus,
   isFrozen,
   totalSubjects,
+  hasPendingChangeRequest = false,
   onUploadProspectus,
   onUploadHistoricalCcg,
   onEditSubjects,
   onSubmitForReview,
+  onRequestAcademicChange,
   submittingReview,
 }: ProspectusHeaderProps) {
   const getStatusBadge = () => {
@@ -80,57 +84,71 @@ export function ProspectusHeader({
           </div>
         </div>
 
-        {!isFrozen && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onUploadProspectus}
-              className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
-            >
-              <FileUp className="size-3.5 text-navy" />
-              Upload Prospectus
-            </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRequestAcademicChange}
+            disabled={hasPendingChangeRequest}
+            className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
+          >
+            <ArrowLeftRight className="size-3.5 text-navy" />
+            {hasPendingChangeRequest ? "Change Request Pending" : "Request Shift / Transfer"}
+          </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onUploadHistoricalCcg}
-              className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
-            >
-              <History className="size-3.5 text-navy" />
-              Upload Past CCG
-            </Button>
-
-            {totalSubjects > 0 && (
+          {!isFrozen && (
+            <>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={onEditSubjects}
+                onClick={onUploadProspectus}
                 className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
               >
-                <Pencil className="size-3.5 text-navy" />
-                Edit
+                <FileUp className="size-3.5 text-navy" />
+                Upload Prospectus
               </Button>
-            )}
 
-            {totalSubjects > 0 && baselineStatus !== "PENDING_COORDINATOR_REVIEW" && (
               <Button
                 type="button"
+                variant="outline"
                 size="sm"
-                onClick={onSubmitForReview}
-                disabled={submittingReview}
-                className="h-8 gap-1.5 rounded-lg bg-navy px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-navy/90"
+                onClick={onUploadHistoricalCcg}
+                className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
               >
-                <Send className="size-3.5 text-white" />
-                {submittingReview ? "Submitting..." : "Submit for Review"}
+                <History className="size-3.5 text-navy" />
+                Upload Past CCG
               </Button>
-            )}
-          </div>
-        )}
+
+              {totalSubjects > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onEditSubjects}
+                  className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
+                >
+                  <Pencil className="size-3.5 text-navy" />
+                  Edit
+                </Button>
+              )}
+
+              {totalSubjects > 0 && baselineStatus !== "PENDING_COORDINATOR_REVIEW" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={onSubmitForReview}
+                  disabled={submittingReview}
+                  className="h-8 gap-1.5 rounded-lg bg-navy px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-navy/90"
+                >
+                  <Send className="size-3.5 text-white" />
+                  {submittingReview ? "Submitting..." : "Submit for Review"}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

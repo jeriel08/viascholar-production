@@ -34,11 +34,11 @@ export function UploadProspectusModal({ open, onOpenChange, onSuccess }: UploadP
       const formData = new FormData();
       formData.append("files", file);
 
-      await timeExtraction(
-        "Prospectus",
-        () => uploadProspectus(formData),
-        { files: [file], fileName: file.name, fileSize: file.size }
-      );
+      await timeExtraction("Prospectus", () => uploadProspectus(formData), {
+        files: [file],
+        fileName: file.name,
+        fileSize: file.size,
+      });
       onSuccess();
       onOpenChange(false);
       setFile(null);

@@ -4,8 +4,10 @@ import { useCallback, useContext, useEffect, useState } from "react";
 import type { ActiveScholar } from "@/components/Coordinatorshared";
 import { SocketContext } from "@/contexts/SocketContext";
 import {
+  type AcademicChangeRequest,
   getCoordinatorActiveScholars,
   getCoordinatorPendingBaselines,
+  listAcademicChangeRequests,
   type PendingBaselineItem,
 } from "@/lib/api/baseline";
 import { type GradeReport, getPendingAcademicAppeals } from "@/lib/api/documents";
@@ -26,6 +28,9 @@ export function useGrantorMonitorData() {
 
   const [appealItems, setAppealItems] = useState<GradeReport[]>([]);
   const [loadingAppeals, setLoadingAppeals] = useState(true);
+
+  const [changeRequestItems, setChangeRequestItems] = useState<AcademicChangeRequest[]>([]);
+  const [loadingChangeRequests, setLoadingChangeRequests] = useState(true);
 
   const fetchActiveScholars = useCallback(async () => {
     try {
@@ -77,12 +82,25 @@ export function useGrantorMonitorData() {
     }
   }, []);
 
+  const fetchChangeRequests = useCallback(async () => {
+    try {
+      setLoadingChangeRequests(true);
+      const data = await listAcademicChangeRequests();
+      setChangeRequestItems(data || []);
+    } catch (err) {
+      console.error("Failed to load academic change requests for grantor:", err);
+    } finally {
+      setLoadingChangeRequests(false);
+    }
+  }, []);
+
   const refreshAll = useCallback(() => {
     fetchActiveScholars();
     fetchPendingBaselines();
     fetchPendingEnrollments();
     fetchPendingAppeals();
-  }, [fetchActiveScholars, fetchPendingBaselines, fetchPendingEnrollments, fetchPendingAppeals]);
+    fetchChangeRequests();
+  }, [fetchActiveScholars, fetchPendingBaselines, fetchPendingEnrollments, fetchPendingAppeals, fetchChangeRequests]);
 
   useEffect(() => {
     refreshAll();
@@ -111,6 +129,8 @@ export function useGrantorMonitorData() {
     socket.on("grade_report:appeal_decided", handleRefresh);
     socket.on("appeal:submitted", handleRefresh);
     socket.on("appeal:reviewed", handleRefresh);
+    socket.on("academic_change:requested", handleRefresh);
+    socket.on("academic_change:reviewed", handleRefresh);
 
     return () => {
       socket.off("baseline:submitted_for_review", handleRefresh);
@@ -132,6 +152,8 @@ export function useGrantorMonitorData() {
       socket.off("grade_report:appeal_decided", handleRefresh);
       socket.off("appeal:submitted", handleRefresh);
       socket.off("appeal:reviewed", handleRefresh);
+      socket.off("academic_change:requested", handleRefresh);
+      socket.off("academic_change:reviewed", handleRefresh);
     };
   }, [socket, refreshAll]);
 
@@ -146,6 +168,8 @@ export function useGrantorMonitorData() {
     loadingEnrollments,
     appealItems,
     loadingAppeals,
+    changeRequestItems,
+    loadingChangeRequests,
     refreshAll,
   };
 }

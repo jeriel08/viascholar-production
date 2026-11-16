@@ -1,14 +1,17 @@
 "use client";
 
-import { BookOpen, FileCheck, HeartHandshake, Users } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeftRight, BookOpen, FileCheck, HeartHandshake, Users } from "lucide-react";
+import { useEffect, useState } from "react";
 import { ActiveScholarsTab } from "@/app/(Coordinator)/CoordinatorMonitor/components/ActiveScholarsTab";
 import { BaselineAuditsTab } from "@/app/(Coordinator)/CoordinatorMonitor/components/BaselineAuditsTab";
 import type { ActiveScholar } from "@/components/Coordinatorshared";
 import { BaselineAuditDrawer } from "@/components/coordinator/baseline/BaselineAuditDrawer";
 import { ScholarMonitorDrawer } from "@/components/coordinator/monitor/ScholarMonitorDrawer";
+import { AcademicChangeRequestDrawer } from "@/components/monitor/AcademicChangeRequestDrawer";
+import { AcademicChangeRequestsTab } from "@/components/monitor/AcademicChangeRequestsTab";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { AcademicChangeRequest } from "@/lib/api/baseline";
 import type { GradeReport } from "@/lib/api/documents";
 import { GrantorAppealDrawer } from "./components/GrantorAppealDrawer";
 import { GrantorAppealsTab } from "./components/GrantorAppealsTab";
@@ -31,6 +34,13 @@ export default function GrantorMonitorPage() {
   const [openEnrollmentDrawer, setOpenEnrollmentDrawer] = useState(false);
   const [selectedAppeal, setSelectedAppeal] = useState<GradeReport | null>(null);
   const [openAppealDrawer, setOpenAppealDrawer] = useState(false);
+  const [selectedChangeRequest, setSelectedChangeRequest] = useState<AcademicChangeRequest | null>(null);
+  const [openChangeDrawer, setOpenChangeDrawer] = useState(false);
+
+  useEffect(() => {
+    const paramTab = new URLSearchParams(window.location.search).get("tab");
+    if (paramTab) setActiveTab(paramTab);
+  }, []);
 
   const {
     activeScholars,
@@ -43,6 +53,8 @@ export default function GrantorMonitorPage() {
     loadingEnrollments,
     appealItems,
     loadingAppeals,
+    changeRequestItems,
+    loadingChangeRequests,
     refreshAll,
   } = useGrantorMonitorData();
 
@@ -55,6 +67,7 @@ export default function GrantorMonitorPage() {
   ).length;
 
   const pendingAppealCount = appealItems.filter((i) => i.appeal_status === "PENDING_GRANTOR").length;
+  const pendingShiftCount = changeRequestItems.filter((i) => i.status === "PENDING_GRANTOR").length;
 
   return (
     <div className="min-h-full bg-[#faf8f5]">
@@ -68,13 +81,14 @@ export default function GrantorMonitorPage() {
           endorsedEnrollmentCount={endorsedEnrollmentCount}
           pendingAuditCount={pendingAuditCount}
           pendingAppealCount={pendingAppealCount}
+          pendingShiftCount={pendingShiftCount}
           activeTab={activeTab}
           onSelectTab={setActiveTab}
         />
 
-        {/* Main 4 Tabs: Active Scholars, Prospectus Audits, Term Enrollments, & Second Chance Appeals */}
+        {/* Main 5 Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-5 w-full space-y-4">
-          <TabsList className="grid w-full sm:w-210 grid-cols-4">
+          <TabsList className="grid w-full max-w-4xl grid-cols-2 sm:grid-cols-5">
             <TabsTrigger value="active-scholars" className="text-xs gap-1.5 font-semibold">
               <Users className="size-4" />
               Active Scholars
@@ -108,6 +122,15 @@ export default function GrantorMonitorPage() {
               {pendingAppealCount > 0 && (
                 <Badge className="ml-1 h-5 rounded-full bg-rose-600 px-1.5 text-[10px] text-white">
                   {pendingAppealCount}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="shift-requests" className="text-xs gap-1.5 font-semibold">
+              <ArrowLeftRight className="size-4" />
+              Shift Requests
+              {pendingShiftCount > 0 && (
+                <Badge className="ml-1 h-5 rounded-full bg-indigo-600 px-1.5 text-[10px] text-white">
+                  {pendingShiftCount}
                 </Badge>
               )}
             </TabsTrigger>
@@ -168,6 +191,19 @@ export default function GrantorMonitorPage() {
               }}
             />
           </TabsContent>
+
+          {/* Tab 5: Program Shift & School Transfer Requests */}
+          <TabsContent value="shift-requests">
+            <AcademicChangeRequestsTab
+              items={changeRequestItems}
+              loading={loadingChangeRequests}
+              searchQuery={searchQuery}
+              onSelectRequest={(req) => {
+                setSelectedChangeRequest(req);
+                setOpenChangeDrawer(true);
+              }}
+            />
+          </TabsContent>
         </Tabs>
       </div>
 
@@ -196,7 +232,20 @@ export default function GrantorMonitorPage() {
       />
 
       {/* Active Scholar Monitor Drawer */}
-      <ScholarMonitorDrawer scholar={selectedScholar} open={openMonitorDrawer} onOpenChange={setOpenMonitorDrawer} onArchived={refreshAll} />
+      <ScholarMonitorDrawer
+        scholar={selectedScholar}
+        open={openMonitorDrawer}
+        onOpenChange={setOpenMonitorDrawer}
+        onArchived={refreshAll}
+      />
+
+      {/* Program Shift / School Transfer Confirmation Drawer */}
+      <AcademicChangeRequestDrawer
+        request={selectedChangeRequest}
+        open={openChangeDrawer}
+        onOpenChange={setOpenChangeDrawer}
+        onReviewed={refreshAll}
+      />
     </div>
   );
 }

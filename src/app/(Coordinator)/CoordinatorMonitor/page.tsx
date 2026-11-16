@@ -1,16 +1,19 @@
 "use client";
 
-import { BookOpen, FileCheck, GraduationCap, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowLeftRight, BookOpen, FileCheck, GraduationCap, Users } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { CoordinatorMonitorHeader } from "@/app/(Coordinator)/CoordinatorMonitor/components/CoordinatorMonitorHeader";
 import type { ActiveScholar } from "@/components/Coordinatorshared";
 import { BaselineAuditDrawer } from "@/components/coordinator/baseline/BaselineAuditDrawer";
 import { EnrollmentAuditDrawer } from "@/components/coordinator/enrollment/EnrollmentAuditDrawer";
 import { GradeAuditDrawer } from "@/components/coordinator/grade/GradeAuditDrawer";
 import { ScholarMonitorDrawer } from "@/components/coordinator/monitor/ScholarMonitorDrawer";
+import { AcademicChangeRequestDrawer } from "@/components/monitor/AcademicChangeRequestDrawer";
+import { AcademicChangeRequestsTab } from "@/components/monitor/AcademicChangeRequestsTab";
 import type { HeaderFilterProps } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { AcademicChangeRequest } from "@/lib/api/baseline";
 import { ActiveScholarsTab } from "./components/ActiveScholarsTab";
 import { BaselineAuditsTab } from "./components/BaselineAuditsTab";
 import { CoordinatorGradeAuditsTab } from "./components/CoordinatorGradeAuditsTab";
@@ -37,6 +40,13 @@ export default function CoordinatorMonitorPage() {
   const [openEnrollmentDrawer, setOpenEnrollmentDrawer] = useState(false);
   const [selectedGradeDocId, setSelectedGradeDocId] = useState<number | null>(null);
   const [openGradeDrawer, setOpenGradeDrawer] = useState(false);
+  const [selectedChangeRequest, setSelectedChangeRequest] = useState<AcademicChangeRequest | null>(null);
+  const [openChangeDrawer, setOpenChangeDrawer] = useState(false);
+
+  useEffect(() => {
+    const paramTab = new URLSearchParams(window.location.search).get("tab");
+    if (paramTab) setActiveTab(paramTab);
+  }, []);
 
   const {
     activeScholars,
@@ -49,6 +59,8 @@ export default function CoordinatorMonitorPage() {
     loadingEnrollments,
     gradeDocs,
     loadingGradeDocs,
+    changeRequestItems,
+    loadingChangeRequests,
     refreshAll,
   } = useCoordinatorMonitorData();
 
@@ -60,6 +72,7 @@ export default function CoordinatorMonitorPage() {
   const pendingGradeDocCount = gradeDocs.filter(
     (i) => i.status === "PENDING" || i.status === "STUDENT_CONFIRMED" || i.status === "PASSED_PRECHECK",
   ).length;
+  const pendingShiftCount = changeRequestItems.filter((i) => i.status === "PENDING_GRANTOR").length;
 
   // Filter config shown in the header, swapped per active tab
   const headerFilter: HeaderFilterProps | undefined = useMemo(() => {
@@ -159,9 +172,9 @@ export default function CoordinatorMonitorPage() {
           onSelectTab={setActiveTab}
         />
 
-        {/* Main 4 Tabs: Active Scholars, Prospectus Audits, Term Enrollments, & CCG Audits */}
+        {/* Main 5 Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-5 w-full space-y-4">
-          <TabsList className="grid h-11 w-full grid-cols-4 rounded-full bg-[#f1efe9] p-1 sm:w-210">
+          <TabsList className="grid h-auto min-h-11 w-full max-w-4xl grid-cols-2 sm:grid-cols-5 rounded-2xl sm:rounded-full bg-[#f1efe9] p-1">
             <TabsTrigger
               value="active-scholars"
               className="gap-1.5 rounded-full text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-white data-[state=active]:text-navy data-[state=active]:shadow-sm"
@@ -207,6 +220,18 @@ export default function CoordinatorMonitorPage() {
               {pendingGradeDocCount > 0 && (
                 <span className="ml-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white">
                   {pendingGradeDocCount}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger
+              value="shift-requests"
+              className="gap-1.5 rounded-full text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-white data-[state=active]:text-navy data-[state=active]:shadow-sm"
+            >
+              <ArrowLeftRight className="size-3.5" />
+              Shift Requests (CC)
+              {pendingShiftCount > 0 && (
+                <span className="ml-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-bold text-white">
+                  {pendingShiftCount}
                 </span>
               )}
             </TabsTrigger>
@@ -269,6 +294,20 @@ export default function CoordinatorMonitorPage() {
               }}
             />
           </TabsContent>
+
+          {/* Tab 5: Program Shift & School Transfer Requests (CC Visibility) */}
+          <TabsContent value="shift-requests">
+            <AcademicChangeRequestsTab
+              items={changeRequestItems}
+              loading={loadingChangeRequests}
+              searchQuery={searchQuery}
+              readOnly
+              onSelectRequest={(req) => {
+                setSelectedChangeRequest(req);
+                setOpenChangeDrawer(true);
+              }}
+            />
+          </TabsContent>
         </Tabs>
       </div>
 
@@ -297,7 +336,21 @@ export default function CoordinatorMonitorPage() {
       />
 
       {/* Active Scholar Monitor Drawer */}
-      <ScholarMonitorDrawer scholar={selectedScholar} open={openMonitorDrawer} onOpenChange={setOpenMonitorDrawer} onArchived={refreshAll} />
+      <ScholarMonitorDrawer
+        scholar={selectedScholar}
+        open={openMonitorDrawer}
+        onOpenChange={setOpenMonitorDrawer}
+        onArchived={refreshAll}
+      />
+
+      {/* Program Shift / School Transfer CC Visibility Drawer */}
+      <AcademicChangeRequestDrawer
+        request={selectedChangeRequest}
+        open={openChangeDrawer}
+        onOpenChange={setOpenChangeDrawer}
+        readOnly
+        onReviewed={refreshAll}
+      />
     </div>
   );
 }

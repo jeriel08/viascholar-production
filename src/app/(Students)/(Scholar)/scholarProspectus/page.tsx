@@ -4,12 +4,20 @@ import { useCallback, useContext, useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SocketContext } from "@/contexts/SocketContext";
-import { getMyBaseline, type ScholarBaselineState, submitBaselineForReview } from "@/lib/api/baseline";
+import {
+  type AcademicChangeRequest,
+  getMyAcademicChangeRequests,
+  getMyBaseline,
+  type ScholarBaselineState,
+  submitBaselineForReview,
+} from "@/lib/api/baseline";
+import { AcademicChangeStatusBanner } from "./components/AcademicChangeStatusBanner";
 import { CurriculumMetricsSummary } from "./components/CurriculumMetricsSummary";
 import { EditSubjectsModal } from "./components/EditSubjectsModal";
 import { GradingSystemCard } from "./components/GradingSystemCard";
 import { ProspectusChecklistTable } from "./components/ProspectusChecklistTable";
 import { ProspectusHeader } from "./components/ProspectusHeader";
+import { RequestAcademicChangeDrawer } from "./components/RequestAcademicChangeDrawer";
 import { SchoolSelectionModal } from "./components/SchoolSelectionModal";
 import { UploadHistoricalCcgModal } from "./components/UploadHistoricalCcgModal";
 import { UploadProspectusModal } from "./components/UploadProspectusModal";
@@ -17,20 +25,29 @@ import { UploadProspectusModal } from "./components/UploadProspectusModal";
 export default function ScholarProspectusPage() {
   const { socket } = useContext(SocketContext);
   const [data, setData] = useState<ScholarBaselineState | null>(null);
+  const [changeRequests, setChangeRequests] = useState<AcademicChangeRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [submittingReview, setSubmittingReview] = useState(false);
 
-  // Modals state
+  // Modals & drawers state
   const [openSchoolModal, setOpenSchoolModal] = useState(false);
   const [openProspectusModal, setOpenProspectusModal] = useState(false);
   const [openHistoricalCcgModal, setOpenHistoricalCcgModal] = useState(false);
   const [openEditSubjectsModal, setOpenEditSubjectsModal] = useState(false);
+  const [openShiftDrawer, setOpenShiftDrawer] = useState(false);
 
   const fetchBaseline = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await getMyBaseline();
-      setData(res);
+      const [baselineRes, changesRes] = await Promise.allSettled([getMyBaseline(), getMyAcademicChangeRequests()]);
+      if (baselineRes.status === "fulfilled") {
+        setData(baselineRes.value);
+      } else {
+        throw baselineRes.reason;
+      }
+      if (changesRes.status === "fulfilled") {
+        setChangeRequests(changesRes.value || []);
+      }
     } catch (err) {
       console.error("Failed to load baseline state:", err);
     } finally {
@@ -61,6 +78,8 @@ export default function ScholarProspectusPage() {
     socket.on("enrollment:approved", handleRefresh);
     socket.on("enrollment:changes_requested", handleRefresh);
     socket.on("enrollment:rejected", handleRefresh);
+    socket.on("academic_change:requested", handleRefresh);
+    socket.on("academic_change:reviewed", handleRefresh);
 
     return () => {
       socket.off("baseline:prospectus_processed", handleRefresh);
@@ -74,6 +93,8 @@ export default function ScholarProspectusPage() {
       socket.off("enrollment:approved", handleRefresh);
       socket.off("enrollment:changes_requested", handleRefresh);
       socket.off("enrollment:rejected", handleRefresh);
+      socket.off("academic_change:requested", handleRefresh);
+      socket.off("academic_change:reviewed", handleRefresh);
     };
   }, [socket, fetchBaseline]);
 
@@ -91,6 +112,8 @@ export default function ScholarProspectusPage() {
 
   const isFrozen = data?.metrics.is_baseline_frozen ?? false;
   const subjects = data?.prospectus?.subjects ?? [];
+  const latestChangeRequest = changeRequests[0] ?? null;
+  const hasPendingChangeRequest = changeRequests.some((r) => r.status === "PENDING_GRANTOR");
 
   return (
     <div className="flex min-h-full flex-col bg-[#FAF9F7]">
@@ -133,15 +156,25 @@ export default function ScholarProspectusPage() {
               </div>
             )}
 
+            {/* Program Shift / School Transfer Request Status */}
+            <AcademicChangeStatusBanner
+              latestRequest={latestChangeRequest}
+              baselineStatus={data?.academic_baseline_status || "PENDING_SCHOOL_SELECTION"}
+              isFrozen={isFrozen}
+              onUpdated={fetchBaseline}
+            />
+
             {/* 1. Action Bar & Verification Status */}
             <ProspectusHeader
               baselineStatus={data?.academic_baseline_status || "PENDING_SCHOOL_SELECTION"}
               isFrozen={isFrozen}
               totalSubjects={subjects.length}
+              hasPendingChangeRequest={hasPendingChangeRequest}
               onUploadProspectus={() => setOpenProspectusModal(true)}
               onUploadHistoricalCcg={() => setOpenHistoricalCcgModal(true)}
               onEditSubjects={() => setOpenEditSubjectsModal(true)}
               onSubmitForReview={handleSubmitForReview}
+              onRequestAcademicChange={() => setOpenShiftDrawer(true)}
               submittingReview={submittingReview}
             />
 
@@ -196,6 +229,14 @@ export default function ScholarProspectusPage() {
         courseName={data?.prospectus?.course_name}
         courseCode={data?.prospectus?.course_code}
         onSuccess={fetchBaseline}
+      />
+
+      <RequestAcademicChangeDrawer
+        open={openShiftDrawer}
+        onOpenChange={setOpenShiftDrawer}
+        currentCourse={data?.prospectus?.course_name || data?.course_of_study}
+        currentSchool={data?.school_grading_system?.school_name}
+        onSubmitted={fetchBaseline}
       />
     </div>
   );

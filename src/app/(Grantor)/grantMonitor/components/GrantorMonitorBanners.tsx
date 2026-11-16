@@ -7,6 +7,7 @@ interface GrantorMonitorBannersProps {
   endorsedEnrollmentCount: number;
   pendingAuditCount: number;
   pendingAppealCount: number;
+  pendingShiftCount?: number;
   activeTab: string;
   onSelectTab: (tab: string) => void;
 }
@@ -15,6 +16,7 @@ export function GrantorMonitorBanners({
   endorsedEnrollmentCount,
   pendingAuditCount,
   pendingAppealCount,
+  pendingShiftCount = 0,
   activeTab,
   onSelectTab,
 }: GrantorMonitorBannersProps) {
@@ -95,6 +97,34 @@ export function GrantorMonitorBanners({
             className="h-7.5 px-3 rounded-lg border-amber-500/40 bg-white/90 text-amber-950 font-semibold text-xs shrink-0 gap-1.5 shadow-2xs"
           >
             <span>Review Audits ({pendingAuditCount})</span>
+            <ArrowRight className="size-3.5" />
+          </Button>
+        </div>
+      )}
+
+      {/* Action Callout Banner for Program Shift / School Transfer Requests */}
+      {pendingShiftCount > 0 && activeTab !== "shift-requests" && (
+        <div className="mt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-950 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-2.5 w-2.5 rounded-full bg-indigo-600 shrink-0" />
+            <div className="text-xs">
+              <span className="font-bold text-indigo-900">
+                {pendingShiftCount} {pendingShiftCount === 1 ? "scholar has" : "scholars have"} requested a program
+                shift or school transfer.
+              </span>{" "}
+              <span className="text-muted-foreground hidden md:inline">
+                Review and confirm to unlock their updated prospectus setup (Coordinator is CC&apos;d).
+              </span>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onSelectTab("shift-requests")}
+            className="h-7.5 px-3 rounded-lg border-indigo-500/40 bg-white/90 hover:bg-white text-indigo-900 font-semibold text-xs shrink-0 gap-1.5 shadow-2xs"
+          >
+            <span>Review Shift Requests ({pendingShiftCount})</span>
             <ArrowRight className="size-3.5" />
           </Button>
         </div>
