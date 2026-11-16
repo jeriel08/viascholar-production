@@ -1,10 +1,22 @@
 "use client";
 
-import { CheckCircle2, Clock, FileCheck2, RefreshCw, Sparkles, UserCheck } from "lucide-react";
+import {
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  FileCheck2,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useSocketEvent } from "@/contexts/SocketContext";
 import type { CurrentEnrollmentState } from "@/lib/api/enrollment";
+import { type AcademicTermSettings, getAcademicTermSettings } from "@/lib/api/settings";
 
 interface ScholarTermContextCardProps {
   enrollmentState: CurrentEnrollmentState;
@@ -13,6 +25,22 @@ interface ScholarTermContextCardProps {
 }
 
 export function ScholarTermContextCard({ enrollmentState, loading, onRefresh }: ScholarTermContextCardProps) {
+  const [termPolicy, setTermPolicy] = useState<AcademicTermSettings | null>(null);
+
+  const loadTermPolicy = useCallback(() => {
+    getAcademicTermSettings()
+      .then((res) => setTermPolicy(res))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    loadTermPolicy();
+  }, [loadTermPolicy]);
+
+  useSocketEvent<AcademicTermSettings>("settings:academic_term_updated", (updated) => {
+    if (updated) setTermPolicy(updated);
+  });
+
   const status = enrollmentState?.enrollment?.status || "NOT_SUBMITTED";
   const completedPrev = enrollmentState?.completed_previous_enrollment;
   const isAcademicLocked = Boolean(enrollmentState?.academic_lock?.is_locked);
@@ -86,12 +114,26 @@ export function ScholarTermContextCard({ enrollmentState, loading, onRefresh }: 
             {enrollmentState.scholar.school_name || "Enrolled University"} •{" "}
             {enrollmentState.scholar.course_of_study || "Degree Program"}
           </p>
-          {completedPrev && !enrollment && !isAcademicLocked && (
-            <div className="flex items-center gap-2 flex-wrap text-xs">
-              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 border border-emerald-200">
-                <CheckCircle2 className="size-3 text-emerald-600" />
-                Previous Term (AY {completedPrev.academic_year} {completedPrev.semester}) Completed
-              </span>
+          {(termPolicy?.strict_active_term_policy || (completedPrev && !enrollment && !isAcademicLocked)) && (
+            <div className="flex items-center gap-2 flex-wrap text-xs pt-0.5">
+              {termPolicy?.strict_active_term_policy && (
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#0a4f42]/8 px-2.5 py-0.5 text-[11px] font-semibold text-[#0a4f42] border border-[#0a4f42]/20"
+                  title="Strict Active Academic Year Policy is enabled. Only documents matching the active academic year are accepted."
+                >
+                  <CalendarClock className="size-3.5 text-[#0a4f42]" />
+                  <span>
+                    Active Cycle: AY {termPolicy.effective_academic_year} · {termPolicy.effective_semester}
+                  </span>
+                  <ShieldCheck className="size-3 text-emerald-700" />
+                </span>
+              )}
+              {completedPrev && !enrollment && !isAcademicLocked && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 border border-emerald-200">
+                  <CheckCircle2 className="size-3 text-emerald-600" />
+                  Previous Term (AY {completedPrev.academic_year} {completedPrev.semester}) Completed
+                </span>
+              )}
             </div>
           )}
         </div>

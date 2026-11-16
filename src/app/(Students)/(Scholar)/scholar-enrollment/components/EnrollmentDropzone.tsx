@@ -1,9 +1,19 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, FileText, Loader2, UploadCloud, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileText, Loader2, Trash2, UploadCloud, X } from "lucide-react";
 import type React from "react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,6 +46,7 @@ export function EnrollmentDropzone({
 }: EnrollmentDropzoneProps) {
   const [isDragOver, setIsDragOver] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const activeError = errorMessage || localError;
 
@@ -147,12 +158,10 @@ export function EnrollmentDropzone({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => {
-                    dismissError();
-                    onClearFile();
-                  }}
+                  onClick={() => setConfirmingRemove(true)}
                   className="size-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                   title="Remove document"
+                  aria-label={`Remove ${fileTypeLabel}`}
                 >
                   <X className="size-4" />
                 </Button>
@@ -221,6 +230,37 @@ export function EnrollmentDropzone({
           </div>
         )}
       </CardContent>
+
+      <AlertDialog open={confirmingRemove} onOpenChange={setConfirmingRemove}>
+        <AlertDialogContent className="max-w-md rounded-2xl p-6">
+          <AlertDialogHeader className="flex flex-col items-center text-center sm:items-start sm:text-left">
+            <div className="mb-2 flex size-11 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <Trash2 className="size-5" />
+            </div>
+            <AlertDialogTitle className="text-base font-bold text-foreground">
+              Remove Uploaded Document?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              Are you sure you want to remove{" "}
+              <strong className="text-foreground">{uploadedFile?.name || fileTypeLabel}</strong> from your draft
+              enrollment? You will need to re-upload it before submitting.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-3 flex flex-row justify-end gap-2">
+            <AlertDialogCancel className="h-9 text-xs!">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="h-9 bg-destructive px-4 text-xs! font-semibold text-white hover:bg-destructive/90"
+              onClick={() => {
+                setConfirmingRemove(false);
+                dismissError();
+                onClearFile?.();
+              }}
+            >
+              Remove Document
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
