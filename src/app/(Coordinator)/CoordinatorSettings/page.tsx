@@ -30,6 +30,7 @@ import {
   WHITE,
 } from "@/components/Coordinatorshared";
 import { PageHeader } from "@/components/PageHeader";
+import { AcademicTermPolicyCard } from "@/components/settings/AcademicTermPolicyCard";
 
 // ============================================================
 // Page-local design tokens
@@ -429,6 +430,8 @@ export default function SettingsPage() {
               onChange={setGwaThreshold}
             />
           </SettingsSection>
+
+          <AcademicTermPolicyCard canEdit className="mb-5" />
 
           <SettingsSection
             title="Account"

@@ -64,6 +64,39 @@ export async function updateSettings(grade_threshold: number): Promise<GlobalSet
   return { ...res, grade_threshold: toNum(res.grade_threshold, 90) };
 }
 
+export interface AcademicTermSettings {
+  ay_rollover_month: number;
+  strict_active_term_policy: boolean;
+  manual_academic_year: string | null;
+  manual_semester: string | null;
+  manual_override_expires_at: string | null;
+  is_manual_override_active: boolean;
+  is_manual_override_expired: boolean;
+  effective_academic_year: string;
+  effective_semester: string;
+  auto_academic_year: string;
+  auto_semester: string;
+  valid_academic_years: string[];
+  in_transition_window: boolean;
+  updated_at?: string;
+}
+
+export interface UpdateAcademicTermInput {
+  ay_rollover_month?: number;
+  strict_active_term_policy?: boolean;
+  manual_academic_year?: string | null;
+  manual_semester?: string | null;
+  manual_override_expires_at?: string | null;
+}
+
+export function getAcademicTermSettings(): Promise<AcademicTermSettings> {
+  return apiGet<AcademicTermSettings>(`${B}/academic-term`);
+}
+
+export function updateAcademicTermSettings(data: UpdateAcademicTermInput): Promise<AcademicTermSettings> {
+  return apiPatch<AcademicTermSettings>(`${B}/academic-term`, data);
+}
+
 export async function listSchoolGradings(): Promise<SchoolGrading[]> {
   const rows = await apiGet<Array<SchoolGrading & { special_codes: unknown }>>(`${B}/schools`);
   return rows.map(normalizeGrading);

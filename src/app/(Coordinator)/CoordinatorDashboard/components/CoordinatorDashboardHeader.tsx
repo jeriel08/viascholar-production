@@ -2,6 +2,7 @@
 
 import { Building2, GraduationCap, RefreshCw, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
+import { ActiveAcademicYearBadge } from "@/components/settings/ActiveAcademicYearBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -61,9 +62,7 @@ export function CoordinatorDashboardHeader({
                 {coordinatorDept}
               </span>
               <span className="hidden sm:inline text-muted-foreground/40">•</span>
-              <span className="rounded-md bg-[#f1b71e]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#8a6410]">
-                Academic Year 2026-2027
-              </span>
+              <ActiveAcademicYearBadge />
             </div>
           </div>
         </div>

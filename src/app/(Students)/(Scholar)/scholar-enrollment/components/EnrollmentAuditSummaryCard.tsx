@@ -86,8 +86,10 @@ export function EnrollmentAuditSummaryCard({
             {auditResult.flags.map((flag) => {
               const displayLabel = flag.startsWith("RECONCILIATION_FLAG:")
                 ? `Document Mismatch: ${flag.slice("RECONCILIATION_FLAG:".length)}`
-                : flag.replace(/_/g, " ");
-              const isMismatch = flag.startsWith("RECONCILIATION_FLAG:");
+                : flag.startsWith("OUTDATED_ACADEMIC_YEAR:")
+                  ? `Academic Term Policy: ${flag.slice("OUTDATED_ACADEMIC_YEAR:".length)}`
+                  : flag.replace(/_/g, " ");
+              const isMismatch = flag.startsWith("RECONCILIATION_FLAG:") || flag.startsWith("OUTDATED_ACADEMIC_YEAR:");
               return (
                 <div
                   key={flag}

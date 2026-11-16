@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AcademicTermPolicyCard } from "@/components/settings/AcademicTermPolicyCard";
 import { useToast } from "@/components/ToastContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -79,7 +80,10 @@ export default function GlobalSettingsPage() {
             </CardContent>
           </Card>
         ) : (
-          <ThresholdCard settings={settings} canEdit={canEdit} onSave={handleSave} />
+          <div className="space-y-5">
+            <ThresholdCard settings={settings} canEdit={canEdit} onSave={handleSave} />
+            <AcademicTermPolicyCard canEdit={canEdit} />
+          </div>
         )}
       </div>
     </div>
