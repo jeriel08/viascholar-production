@@ -54,6 +54,13 @@ export function ProspectusHeader({
         </Badge>
       );
     }
+    if (baselineStatus === "PENDING_SHIFT_PROSPECTUS") {
+      return (
+        <Badge className="bg-indigo-50 text-indigo-900 border-indigo-300 gap-1.5 px-3 py-1 text-xs font-semibold">
+          <FileUp className="size-3.5 text-indigo-700" /> Shift Approved • New Prospectus Required
+        </Badge>
+      );
+    }
     if (baselineStatus === "PENDING_PROSPECTUS") {
       return (
         <Badge className="bg-amber-50 text-amber-900 border-amber-300 gap-1.5 px-3 py-1 text-xs font-semibold">

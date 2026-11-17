@@ -65,8 +65,7 @@ export default function ScholarGradePage() {
   const hasPriorResolvedAppeal = latestReport
     ? reports.some(
         (r) =>
-          r.report_id !== latestReport.report_id &&
-          (r.appeal_status === "APPROVED" || r.appeal_status === "DENIED"),
+          r.report_id !== latestReport.report_id && (r.appeal_status === "APPROVED" || r.appeal_status === "DENIED"),
       )
     : false;
 

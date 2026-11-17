@@ -13,9 +13,62 @@ interface EnrollmentAcademicLockCardProps {
 }
 
 export function EnrollmentAcademicLockCard({ lock }: EnrollmentAcademicLockCardProps) {
+  const isShiftInProgress = lock.reason === "ACADEMIC_SHIFT_IN_PROGRESS";
   const isPending = lock.reason === "APPEAL_PENDING" || lock.appeal_status === "PENDING_GRANTOR";
   const isDiscontinued = lock.reason === "DISCONTINUED" || lock.appeal_status === "DENIED";
   const isSecondChanceExhausted = lock.archive_reason === "FAILED_SECOND_CHANCE";
+
+  if (isShiftInProgress) {
+    return (
+      <Card className="border-indigo-200/90 bg-indigo-50/30 shadow-xs">
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="flex size-10 sm:size-11 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-800">
+                <Clock className="size-5 sm:size-6 text-indigo-700" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-sm sm:text-base font-bold text-navy">
+                    Enrollment Paused • Program Shift Prospectus Required
+                  </h3>
+                  <Badge
+                    variant="outline"
+                    className="bg-indigo-100/80 text-indigo-900 border-indigo-300 text-xs font-bold gap-1 py-0.5"
+                  >
+                    <Clock className="size-3 text-indigo-700" />
+                    Shift Verification In Progress
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                  {lock.message ||
+                    "Your program shift / school transfer was confirmed by the Grantor. Upload your new curriculum prospectus and wait for Coordinator baseline verification before enrolling."}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-indigo-200/60">
+            <span className="text-xs text-muted-foreground hidden sm:inline">
+              {lock.course_of_study
+                ? `Target program: ${lock.course_of_study}`
+                : "Upload your updated prospectus to unlock term enrollment."}
+            </span>
+            <Button
+              asChild
+              className="h-9 px-4 text-xs font-semibold gap-2 rounded-lg ml-auto bg-[#0a4f42] hover:bg-[#0a4f42]/90 text-white!"
+            >
+              <Link href="/scholarProspectus" style={{ color: "#ffffff" }} className="inline-flex items-center gap-2">
+                <FileText className="size-3.5 text-white" />
+                <span>Open Curriculum Prospectus</span>
+                <ArrowRight className="size-3.5 text-white" />
+              </Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   const { grantorEmail, coordinatorEmail, gmailUrl, mailtoUrl } = buildGrantorAppealEmailLinks({
     grantorEmail: lock.grantor_email,
@@ -220,11 +273,7 @@ export function EnrollmentAcademicLockCard({ lock }: EnrollmentAcademicLockCardP
                 style={{ color: "#ffffff" }}
                 className="text-white! !text-white inline-flex items-center gap-2"
               >
-                {isPending ? (
-                  <Clock className="size-3.5 text-white" />
-                ) : (
-                  <FileText className="size-3.5 text-white" />
-                )}
+                {isPending ? <Clock className="size-3.5 text-white" /> : <FileText className="size-3.5 text-white" />}
                 <span style={{ color: "#ffffff" }} className="text-white! !text-white">
                   {isPending ? "View Appeal Status" : "File Academic Appeal"}
                 </span>

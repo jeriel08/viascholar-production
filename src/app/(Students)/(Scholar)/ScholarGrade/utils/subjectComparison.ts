@@ -6,7 +6,7 @@ export function normalizeSubjectCode(code?: string): string {
   return code
     .trim()
     .toUpperCase()
-    .replace(/[\s\-_.\/\\]+/g, "")
+    .replace(/[\s\-_./\\]+/g, "")
     .replace(/(?<=[A-Z])III$/g, "3")
     .replace(/(?<=[A-Z])II$/g, "2")
     .replace(/(?<=[A-Z])I$/g, "1");
@@ -71,10 +71,7 @@ export function compareEnrolledAndSubmittedSubjects(
     const normCode = normalizeSubjectCode(item.subject_code);
     const enrolledMatch = normCode ? enrolledMap.get(normCode) : undefined;
     const hasValidGrade =
-      item.grade !== undefined &&
-      item.grade !== null &&
-      !Number.isNaN(Number(item.grade)) &&
-      Number(item.grade) > 0;
+      item.grade !== undefined && item.grade !== null && !Number.isNaN(Number(item.grade)) && Number(item.grade) > 0;
 
     if (!enrolledMatch) {
       extraSubmittedSubjects.push(item);
@@ -154,4 +151,3 @@ export function compareEnrolledAndSubmittedSubjects(
     mismatchReasons,
   };
 }
-

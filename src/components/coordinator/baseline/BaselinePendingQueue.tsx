@@ -82,6 +82,12 @@ export function BaselinePendingQueue({
             <History className="w-3 h-3 text-blue-600" /> Awaiting CCG
           </Badge>
         );
+      case "PENDING_SHIFT_PROSPECTUS":
+        return (
+          <Badge className="bg-indigo-50 text-indigo-900 border-indigo-300 gap-1 text-xs font-semibold py-0.5">
+            <FileUp className="w-3 h-3 text-indigo-600" /> Shift — Awaiting Prospectus
+          </Badge>
+        );
       case "PENDING_PROSPECTUS":
         return (
           <Badge className="bg-slate-100 text-slate-700 border-slate-300 gap-1 text-xs font-medium py-0.5">

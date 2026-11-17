@@ -41,6 +41,10 @@ export default function ScholarOnboardingPage() {
         router.replace("/scholardashboard");
         return res;
       }
+      if (res.academic_baseline_status === "PENDING_SHIFT_PROSPECTUS") {
+        router.replace("/scholarProspectus");
+        return res;
+      }
       if (res.academic_baseline_status === "PENDING_COORDINATOR_REVIEW") {
         setSubmitted(true);
       }
@@ -60,6 +64,10 @@ export default function ScholarOnboardingPage() {
 
       if (res.academic_baseline_status === "BASELINE_FROZEN") {
         router.replace("/scholardashboard");
+        return;
+      }
+      if (res.academic_baseline_status === "PENDING_SHIFT_PROSPECTUS") {
+        router.replace("/scholarProspectus");
         return;
       }
 

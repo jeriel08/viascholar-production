@@ -3,6 +3,7 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/contexts/AuthContext";
 import { SocketContext } from "@/contexts/SocketContext";
 import {
   type AcademicChangeEligibility,
@@ -21,11 +22,13 @@ import { ProspectusChecklistTable } from "./components/ProspectusChecklistTable"
 import { ProspectusHeader } from "./components/ProspectusHeader";
 import { RequestAcademicChangeDrawer } from "./components/RequestAcademicChangeDrawer";
 import { SchoolSelectionModal } from "./components/SchoolSelectionModal";
+import { ShiftProspectusUploadCard } from "./components/ShiftProspectusUploadCard";
 import { UploadHistoricalCcgModal } from "./components/UploadHistoricalCcgModal";
 import { UploadProspectusModal } from "./components/UploadProspectusModal";
 
 export default function ScholarProspectusPage() {
   const { socket } = useContext(SocketContext);
+  const { refreshUser } = useAuth();
   const [data, setData] = useState<ScholarBaselineState | null>(null);
   const [changeRequests, setChangeRequests] = useState<AcademicChangeRequest[]>([]);
   const [changeEligibility, setChangeEligibility] = useState<AcademicChangeEligibility | null>(null);
@@ -118,7 +121,7 @@ export default function ScholarProspectusPage() {
     try {
       setSubmittingReview(true);
       await submitBaselineForReview();
-      fetchBaseline();
+      await Promise.allSettled([fetchBaseline(), refreshUser()]);
     } catch (err) {
       console.error("Failed to submit for review:", err);
     } finally {
@@ -126,10 +129,17 @@ export default function ScholarProspectusPage() {
     }
   };
 
+  const handleBaselineRefresh = useCallback(() => {
+    void fetchBaseline();
+    void refreshUser();
+  }, [fetchBaseline, refreshUser]);
+
   const isFrozen = data?.metrics.is_baseline_frozen ?? false;
   const subjects = data?.prospectus?.subjects ?? [];
   const latestChangeRequest = changeRequests[0] ?? null;
   const hasPendingChangeRequest = changeRequests.some((r) => r.status === "PENDING_GRANTOR");
+  const isShiftingPendingUpload =
+    data?.academic_baseline_status === "PENDING_SHIFT_PROSPECTUS" && subjects.length === 0;
 
   return (
     <div className="flex min-h-full flex-col bg-[#FAF9F7]">
@@ -153,31 +163,12 @@ export default function ScholarProspectusPage() {
           </div>
         ) : (
           <>
-            {!isFrozen && data?.academic_baseline_status !== "PENDING_COORDINATOR_REVIEW" && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-[#F1B71E] bg-[#FFFDF5] text-xs">
-                <div className="space-y-0.5">
-                  <span className="font-bold text-[#14213A] text-sm flex items-center gap-1.5">
-                    Academic Baseline Setup In Progress
-                  </span>
-                  <p className="text-muted-foreground">
-                    Complete your guided 4-step onboarding wizard to establish your degree curriculum baseline.
-                  </p>
-                </div>
-                <a
-                  href="/scholar-onboarding"
-                  className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[#14213A] text-[#F1B71E] hover:bg-[#1E3050] font-bold text-xs shrink-0 shadow-xs"
-                >
-                  Continue Guided Setup →
-                </a>
-              </div>
-            )}
-
             {/* Program Shift / School Transfer Request Status */}
             <AcademicChangeStatusBanner
               latestRequest={latestChangeRequest}
               baselineStatus={data?.academic_baseline_status || "PENDING_SCHOOL_SELECTION"}
               isFrozen={isFrozen}
-              onUpdated={fetchBaseline}
+              onUpdated={handleBaselineRefresh}
             />
 
             {/* 1. Action Bar & Verification Status */}
@@ -202,18 +193,27 @@ export default function ScholarProspectusPage() {
               onOpenSelection={() => setOpenSchoolModal(true)}
             />
 
-            {/* 3. Progress & Unit Metrics Summary */}
-            {data && (
-              <CurriculumMetricsSummary
-                courseName={data.prospectus?.course_name || data.course_of_study}
-                courseCode={data.prospectus?.course_code}
-                curriculumYear={data.prospectus?.curriculum_year}
-                metrics={data.metrics}
+            {/* 3. Either Dedicated Shift Upload Dropzone OR New/Verified Curriculum Table */}
+            {isShiftingPendingUpload ? (
+              <ShiftProspectusUploadCard
+                courseName={data?.course_of_study}
+                schoolName={data?.school_grading_system?.school_name || latestChangeRequest?.requested_school_name}
+                onSuccess={handleBaselineRefresh}
               />
-            )}
+            ) : (
+              <>
+                {data && (
+                  <CurriculumMetricsSummary
+                    courseName={data.prospectus?.course_name || data.course_of_study}
+                    courseCode={data.prospectus?.course_code}
+                    curriculumYear={data.prospectus?.curriculum_year}
+                    metrics={data.metrics}
+                  />
+                )}
 
-            {/* 4. Curriculum Checklist Table */}
-            <ProspectusChecklistTable subjects={subjects} />
+                <ProspectusChecklistTable subjects={subjects} />
+              </>
+            )}
           </>
         )}
       </div>
@@ -223,19 +223,19 @@ export default function ScholarProspectusPage() {
         open={openSchoolModal}
         onOpenChange={setOpenSchoolModal}
         currentSchoolId={data?.school_grading_system?.school_id}
-        onSuccess={fetchBaseline}
+        onSuccess={handleBaselineRefresh}
       />
 
       <UploadProspectusModal
         open={openProspectusModal}
         onOpenChange={setOpenProspectusModal}
-        onSuccess={fetchBaseline}
+        onSuccess={handleBaselineRefresh}
       />
 
       <UploadHistoricalCcgModal
         open={openHistoricalCcgModal}
         onOpenChange={setOpenHistoricalCcgModal}
-        onSuccess={fetchBaseline}
+        onSuccess={handleBaselineRefresh}
       />
 
       <EditSubjectsModal
@@ -245,7 +245,7 @@ export default function ScholarProspectusPage() {
         curriculumYear={data?.prospectus?.curriculum_year}
         courseName={data?.prospectus?.course_name}
         courseCode={data?.prospectus?.course_code}
-        onSuccess={fetchBaseline}
+        onSuccess={handleBaselineRefresh}
       />
 
       <RequestAcademicChangeDrawer
@@ -253,7 +253,7 @@ export default function ScholarProspectusPage() {
         onOpenChange={setOpenShiftDrawer}
         currentCourse={data?.prospectus?.course_name || data?.course_of_study}
         currentSchool={data?.school_grading_system?.school_name}
-        onSubmitted={fetchBaseline}
+        onSubmitted={handleBaselineRefresh}
       />
     </div>
   );

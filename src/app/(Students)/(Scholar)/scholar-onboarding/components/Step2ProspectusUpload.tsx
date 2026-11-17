@@ -65,11 +65,10 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
         formData.append("files", f);
       }
 
-      const res = await timeExtraction(
-        "Prospectus",
-        () => uploadProspectus(formData),
-        { files, fileName: files.map((f) => f.name).join(", ") }
-      );
+      const res = await timeExtraction("Prospectus", () => uploadProspectus(formData), {
+        files,
+        fileName: files.map((f) => f.name).join(", "),
+      });
       setExtractedResult(res.prospectus);
     } catch (err: unknown) {
       console.error("Prospectus extraction failed:", err);

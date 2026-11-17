@@ -81,16 +81,14 @@ export function CcgGradeReviewTable({
               </div>
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="text-sm font-bold text-rose-950">
-                    School Year / Semester Mismatch Detected
-                  </h4>
+                  <h4 className="text-sm font-bold text-rose-950">School Year / Semester Mismatch Detected</h4>
                   <Badge variant="outline" className="bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-bold">
                     Submission Blocked
                   </Badge>
                 </div>
                 <p className="text-xs text-rose-900/90 leading-relaxed">
-                  This CCG does not match the school year and semester of your approved enrollment. Grade
-                  submission is blocked until you upload the CCG for your enrolled term.
+                  This CCG does not match the school year and semester of your approved enrollment. Grade submission is
+                  blocked until you upload the CCG for your enrolled term.
                 </p>
               </div>
             </div>
@@ -127,15 +125,15 @@ export function CcgGradeReviewTable({
               </div>
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="text-sm font-bold text-rose-950">
-                    Subject & Grade Mismatch Detected
-                  </h4>
+                  <h4 className="text-sm font-bold text-rose-950">Subject & Grade Mismatch Detected</h4>
                   <Badge variant="outline" className="bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-bold">
                     Submission Blocked
                   </Badge>
                 </div>
                 <p className="text-xs text-rose-900/90 leading-relaxed">
-                  The subjects and grades extracted from your grade slip do not match your officially approved enrolled course load ({comparison.enrolledCount} enrolled vs {comparison.submittedCount} detected). Grade submission is blocked until a matching Certified Copy of Grades is uploaded.
+                  The subjects and grades extracted from your grade slip do not match your officially approved enrolled
+                  course load ({comparison.enrolledCount} enrolled vs {comparison.submittedCount} detected). Grade
+                  submission is blocked until a matching Certified Copy of Grades is uploaded.
                 </p>
               </div>
             </div>
@@ -175,7 +173,10 @@ export function CcgGradeReviewTable({
                 Mismatch Found
               </Badge>
             ) : (
-              <Badge variant="outline" className="text-[10px] font-bold bg-emerald-50 text-emerald-800 border-emerald-300">
+              <Badge
+                variant="outline"
+                className="text-[10px] font-bold bg-emerald-50 text-emerald-800 border-emerald-300"
+              >
                 All Enrolled Courses Matched
               </Badge>
             )}
@@ -247,7 +248,8 @@ export function CcgGradeReviewTable({
             </Badge>
           </div>
           <p className="text-[11px] text-amber-900/80 leading-relaxed">
-            The following approved courses from your start-of-term registration do not appear on the uploaded grade slip. Your submitted grades must account for all enrolled courses:
+            The following approved courses from your start-of-term registration do not appear on the uploaded grade
+            slip. Your submitted grades must account for all enrolled courses:
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
             {comparison.missingEnrolledSubjects.map((sub, idx) => (
@@ -400,9 +402,7 @@ export function CcgGradeReviewTable({
           disabled={confirming || doc.status === "NEEDS_REUPLOAD" || gradeItems.length === 0 || submissionBlocked}
           onClick={onConfirm}
           className={`h-9 rounded-xl text-white text-xs font-bold px-5 gap-1.5 shadow-xs cursor-pointer ${
-            submissionBlocked
-              ? "bg-stone-400 cursor-not-allowed opacity-60"
-              : "bg-[#0a4f42] hover:bg-[#083c32]"
+            submissionBlocked ? "bg-stone-400 cursor-not-allowed opacity-60" : "bg-[#0a4f42] hover:bg-[#083c32]"
           }`}
         >
           {confirming ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}

@@ -19,8 +19,8 @@ import {
   type ScholarDocument,
   uploadDocuments,
 } from "@/lib/api/documents";
-import { endExtractionTimer, startExtractionTimer } from "@/lib/extraction-timer";
 import { type CurrentEnrollmentState, getCurrentEnrollment } from "@/lib/api/enrollment";
+import { endExtractionTimer, startExtractionTimer } from "@/lib/extraction-timer";
 import { CcgCardSkeleton } from "./CcgCardSkeleton";
 import { CcgFileDropzone } from "./CcgFileDropzone";
 import { CcgGradeReviewTable } from "./CcgGradeReviewTable";
@@ -39,8 +39,7 @@ function normalizeAy(raw?: string): string {
   const match = raw.match(/(\d{4})\s*[-–—/]\s*(\d{2,4})/);
   if (!match) return raw.replace(/^(a\.?y\.?|s\.?y\.?)\s*/i, "").trim();
   const start = Number(match[1]);
-  const end =
-    match[2].length === 2 ? Math.floor(start / 100) * 100 + Number(match[2]) : Number(match[2]);
+  const end = match[2].length === 2 ? Math.floor(start / 100) * 100 + Number(match[2]) : Number(match[2]);
   return `${start}-${end}`;
 }
 
@@ -141,9 +140,7 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
         ? extracted.academic_year.trim()
         : undefined;
     const detectedSemester =
-      typeof extracted.semester === "string" && extracted.semester.trim()
-        ? extracted.semester.trim()
-        : undefined;
+      typeof extracted.semester === "string" && extracted.semester.trim() ? extracted.semester.trim() : undefined;
 
     // Keep the term detected on the CCG separate from the enrollment term.
     // The enrollment term is authoritative; extraction is only used to warn
@@ -327,6 +324,8 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
     socket.on("enrollment:changes_requested", handleEnrollmentSync);
     socket.on("enrollment:rejected", handleEnrollmentSync);
     socket.on("enrollment:submitted_for_review", handleEnrollmentSync);
+    socket.on("academic_change:reviewed", handleEnrollmentSync);
+    socket.on("baseline:frozen", handleEnrollmentSync);
 
     return () => {
       socket.off("document:ocr_completed", handleOcrFinished);
@@ -336,6 +335,8 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
       socket.off("enrollment:changes_requested", handleEnrollmentSync);
       socket.off("enrollment:rejected", handleEnrollmentSync);
       socket.off("enrollment:submitted_for_review", handleEnrollmentSync);
+      socket.off("academic_change:reviewed", handleEnrollmentSync);
+      socket.off("baseline:frozen", handleEnrollmentSync);
     };
   }, [socket, doc, parseExtractedPayload, fetchActiveDraft, onSuccess, loadActiveEnrollment]);
 
@@ -353,14 +354,10 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
     const enrolledSem = normalizeSem(semester);
 
     if (detectedAy && detectedAy !== enrolledAy) {
-      mismatches.push(
-        `The uploaded CCG shows AY ${detectedAy}, but your approved enrollment is AY ${enrolledAy}.`,
-      );
+      mismatches.push(`The uploaded CCG shows AY ${detectedAy}, but your approved enrollment is AY ${enrolledAy}.`);
     }
     if (detectedSem && detectedSem !== enrolledSem) {
-      mismatches.push(
-        `The uploaded CCG shows ${detectedSem}, but your approved enrollment is ${enrolledSem}.`,
-      );
+      mismatches.push(`The uploaded CCG shows ${detectedSem}, but your approved enrollment is ${enrolledSem}.`);
     }
 
     return mismatches.length > 0 ? mismatches : null;
@@ -501,10 +498,7 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
             </p>
           </div>
           {doc?.status === "STUDENT_CONFIRMED" ? (
-            <Badge
-              variant="outline"
-              className="bg-amber-50 text-amber-800 border-amber-300 text-xs font-bold"
-            >
+            <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 text-xs font-bold">
               Submission #{doc.document_id} Under Audit
             </Badge>
           ) : !isEnrollmentApproved ? (
@@ -540,16 +534,48 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
                 : `Draft #${doc.document_id} Loaded`}
             </Badge>
           ) : (
-            <Badge
-              variant="outline"
-              className="bg-emerald-50 text-[#0a4f42] border-[#0a4f42]/30 text-xs font-bold"
-            >
+            <Badge variant="outline" className="bg-emerald-50 text-[#0a4f42] border-[#0a4f42]/30 text-xs font-bold">
               Enrollment Verified
             </Badge>
           )}
         </div>
 
         {(() => {
+          const isShiftLocked = enrollmentState?.academic_lock?.reason === "ACADEMIC_SHIFT_IN_PROGRESS";
+          if (isShiftLocked) {
+            return (
+              <div className="rounded-xl border border-indigo-200/90 bg-indigo-50/30 p-5 space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="size-10 rounded-lg bg-indigo-100 text-indigo-800 flex items-center justify-center shrink-0 mt-0.5">
+                    <Clock className="size-5 text-indigo-700" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-sm font-bold text-navy">
+                      Grade Submission Paused • Program Shift Verification In Progress
+                    </h4>
+                    <p className="text-xs text-stone-700 leading-relaxed">
+                      Grade slip uploads are paused while your updated curriculum prospectus is being uploaded and
+                      verified by the Coordinator. Once your new prospectus baseline is verified, grade submissions will
+                      unlock for your next enrolled semester.
+                    </p>
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-indigo-200/60 flex justify-end">
+                  <Button
+                    asChild
+                    size="sm"
+                    className="h-8.5 rounded-xl bg-[#0a4f42] hover:bg-[#083c32] text-white! text-xs font-bold px-4 gap-1.5 shadow-xs"
+                  >
+                    <a href="/scholarProspectus" style={{ color: "#ffffff" }}>
+                      <FileText className="size-3.5 text-white" />
+                      <span>Open Curriculum Prospectus</span>
+                    </a>
+                  </Button>
+                </div>
+              </div>
+            );
+          }
+
           const isFlagged = latestReport && (!latestReport.is_eligible || latestReport.status === "FLAGGED");
           const hasPendingAppeal = latestReport?.appeal_status === "PENDING_GRANTOR";
           const appealApproved = latestReport?.appeal_status === "APPROVED";
@@ -629,12 +655,17 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
                         <h4 className="text-sm md:text-base font-bold text-navy">
                           Grade Submission Locked • Term Enrollment Pending Approval
                         </h4>
-                        <Badge variant="outline" className="bg-amber-100 text-amber-800 border-amber-300 text-[10px] font-bold">
+                        <Badge
+                          variant="outline"
+                          className="bg-amber-100 text-amber-800 border-amber-300 text-[10px] font-bold"
+                        >
                           Coordinator Review in Progress
                         </Badge>
                       </div>
                       <p className="text-xs text-stone-600 leading-relaxed">
-                        Your start-of-term Certificate of Registration (COR) and course load are currently being audited by your scholarship coordinator. Grade slip submissions will unlock automatically once your enrolled courses and units are verified and approved.
+                        Your start-of-term Certificate of Registration (COR) and course load are currently being audited
+                        by your scholarship coordinator. Grade slip submissions will unlock automatically once your
+                        enrolled courses and units are verified and approved.
                       </p>
                     </div>
                   </div>
@@ -650,7 +681,9 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
                       <div>
                         <span className="text-[11px] text-stone-500 font-medium block">Enrolled Course Load</span>
                         <span className="font-bold text-navy">
-                          {currentEnrollment.total_units ? `${Number(currentEnrollment.total_units)} Credit Units` : "Under Review"}
+                          {currentEnrollment.total_units
+                            ? `${Number(currentEnrollment.total_units)} Credit Units`
+                            : "Under Review"}
                         </span>
                       </div>
                       <div>
@@ -671,7 +704,9 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
                   <div className="rounded-xl bg-amber-50/60 border border-amber-200/70 p-3 text-xs text-amber-900 flex items-start gap-2.5">
                     <Info className="size-4 text-amber-700 shrink-0 mt-0.5" />
                     <span className="leading-relaxed">
-                      <strong>Why is this locked?</strong> The scholarship system verifies each grade against your approved enrolled subjects and credit units. Grade slip evaluation cannot begin without an approved baseline.
+                      <strong>Why is this locked?</strong> The scholarship system verifies each grade against your
+                      approved enrolled subjects and credit units. Grade slip evaluation cannot begin without an
+                      approved baseline.
                     </span>
                   </div>
 
@@ -718,12 +753,17 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
                         <h4 className="text-sm md:text-base font-bold text-navy">
                           Grade Submission Locked • Enrollment Adjustments Required
                         </h4>
-                        <Badge variant="outline" className="bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-bold">
+                        <Badge
+                          variant="outline"
+                          className="bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-bold"
+                        >
                           Action Required
                         </Badge>
                       </div>
                       <p className="text-xs text-stone-600 leading-relaxed">
-                        Your scholarship coordinator reviewed your enrollment documents and requested changes or re-upload. Please review the coordinator feedback and resubmit your enrollment to clear your course load baseline.
+                        Your scholarship coordinator reviewed your enrollment documents and requested changes or
+                        re-upload. Please review the coordinator feedback and resubmit your enrollment to clear your
+                        course load baseline.
                       </p>
                     </div>
                   </div>
@@ -778,12 +818,16 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
                         <h4 className="text-sm md:text-base font-bold text-navy">
                           Grade Submission Locked • Term Enrollment Disapproved
                         </h4>
-                        <Badge variant="outline" className="bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-bold">
+                        <Badge
+                          variant="outline"
+                          className="bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-bold"
+                        >
                           Disapproved
                         </Badge>
                       </div>
                       <p className="text-xs text-stone-600 leading-relaxed">
-                        Your start-of-term enrollment was not approved by your scholarship coordinator. Grade slips cannot be accepted without an approved course list.
+                        Your start-of-term enrollment was not approved by your scholarship coordinator. Grade slips
+                        cannot be accepted without an approved course list.
                       </p>
                     </div>
                   </div>
@@ -835,12 +879,17 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
                       <h4 className="text-sm md:text-base font-bold text-navy">
                         Grade Submission Locked • Start-of-Term Enrollment Required
                       </h4>
-                      <Badge variant="outline" className="bg-stone-100 text-stone-700 border-stone-300 text-[10px] font-bold">
+                      <Badge
+                        variant="outline"
+                        className="bg-stone-100 text-stone-700 border-stone-300 text-[10px] font-bold"
+                      >
                         Enrollment Not Submitted
                       </Badge>
                     </div>
                     <p className="text-xs text-stone-600 leading-relaxed">
-                      You have not submitted your official Certificate of Registration (COR) and course load for this academic term yet. The scholarship system requires an approved subject baseline before end-of-term grades can be recorded and evaluated.
+                      You have not submitted your official Certificate of Registration (COR) and course load for this
+                      academic term yet. The scholarship system requires an approved subject baseline before end-of-term
+                      grades can be recorded and evaluated.
                     </p>
                   </div>
                 </div>
@@ -852,10 +901,12 @@ export function CcgUploadCard({ onSuccess, latestReport, onOpenAppeal }: CcgUplo
                       Navigate to the <strong>Term Enrollment</strong> page.
                     </li>
                     <li>
-                      Upload your <strong>Certificate of Registration (COR)</strong> and <strong>Statement of Account (SOA)</strong>.
+                      Upload your <strong>Certificate of Registration (COR)</strong> and{" "}
+                      <strong>Statement of Account (SOA)</strong>.
                     </li>
                     <li>
-                      Submit your enrolled subjects for coordinator audit. Once approved, grade slip uploads will unlock automatically here.
+                      Submit your enrolled subjects for coordinator audit. Once approved, grade slip uploads will unlock
+                      automatically here.
                     </li>
                   </ol>
                 </div>

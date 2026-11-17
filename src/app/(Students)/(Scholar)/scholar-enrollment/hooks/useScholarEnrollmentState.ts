@@ -163,6 +163,8 @@ export function useScholarEnrollmentState() {
     socket.on("grade_report:verified", handleAppealUpdate);
     socket.on("scholar:archived", handleAppealUpdate);
     socket.on("scholar:restored", handleAppealUpdate);
+    socket.on("academic_change:reviewed", handleAppealUpdate);
+    socket.on("baseline:frozen", handleAppealUpdate);
     return () => {
       socket.off("enrollment:approved", handleUpdate);
       socket.off("enrollment:changes_requested", handleUpdate);
@@ -172,6 +174,8 @@ export function useScholarEnrollmentState() {
       socket.off("grade_report:verified", handleAppealUpdate);
       socket.off("scholar:archived", handleAppealUpdate);
       socket.off("scholar:restored", handleAppealUpdate);
+      socket.off("academic_change:reviewed", handleAppealUpdate);
+      socket.off("baseline:frozen", handleAppealUpdate);
     };
   }, [socket, fetchState]);
 
