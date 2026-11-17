@@ -44,7 +44,10 @@ export function EnrollmentAuditsTab({
       if (filter === "PENDING")
         return matchesSearch && (item.status === "PENDING_REVIEW" || item.status === "SUBMITTED");
       if (filter === "CHANGES_REQUESTED") return matchesSearch && item.status === "CHANGES_REQUESTED";
-      if (filter === "APPROVED") return matchesSearch && item.status === "APPROVED";
+      if (filter === "APPROVED")
+        return matchesSearch && item.status === "APPROVED" && item.disbursement?.status !== "SETTLED";
+      if (filter === "SETTLED")
+        return matchesSearch && item.status === "APPROVED" && item.disbursement?.status === "SETTLED";
       if (filter === "COMPLETED") return matchesSearch && item.status === "COMPLETED";
       if (filter === "REJECTED") return matchesSearch && item.status === "REJECTED";
       return matchesSearch;
@@ -62,44 +65,82 @@ export function EnrollmentAuditsTab({
     }).format(val || 0);
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "COMPLETED":
+  const getStatusBadge = (item: TermEnrollment) => {
+    if (item.status === "COMPLETED") {
+      return (
+        <Badge className="bg-emerald-50 text-emerald-800 border-emerald-300 text-xs gap-1 font-semibold py-0.5">
+          <CheckCircle2 className="size-3 text-emerald-600" />
+          Completed
+        </Badge>
+      );
+    }
+
+    if (item.status === "APPROVED") {
+      const disbStatus = item.disbursement?.status;
+      if (disbStatus === "SETTLED") {
         return (
           <Badge className="bg-emerald-50 text-emerald-800 border-emerald-300 text-xs gap-1 font-semibold py-0.5">
             <CheckCircle2 className="size-3 text-emerald-600" />
-            Completed
+            Tuition Settled
           </Badge>
         );
-      case "APPROVED":
+      }
+      if (disbStatus === "OR_SUBMITTED") {
         return (
-          <Badge className="bg-blue-50 text-blue-800 border-blue-300 text-xs gap-1 font-semibold py-0.5">
-            <CheckCircle2 className="size-3 text-blue-600" />
-            Endorsed to Grantor
+          <Badge className="bg-[#0a4f42]/10 text-[#0a4f42] border-[#0a4f42]/20 text-xs gap-1 font-semibold py-0.5">
+            <Clock className="size-3 text-[#0a4f42]" />
+            OR Verification
           </Badge>
         );
-      case "CHANGES_REQUESTED":
+      }
+      if (disbStatus === "CHECK_ISSUED") {
         return (
-          <Badge className="bg-orange-50 text-orange-900 border-orange-300 text-xs gap-1 font-semibold py-0.5">
-            <AlertTriangle className="size-3 text-orange-600" />
-            Changes Requested
-          </Badge>
-        );
-      case "REJECTED":
-        return (
-          <Badge className="bg-rose-50 text-rose-900 border-rose-300 text-xs gap-1 font-semibold py-0.5">
-            <X className="size-3 text-rose-600" />
-            Rejected
-          </Badge>
-        );
-      default:
-        return (
-          <Badge className="bg-amber-50 text-amber-900 border-amber-300 text-xs gap-1 font-semibold py-0.5">
+          <Badge className="bg-amber-50 text-amber-800 border-amber-300 text-xs gap-1 font-semibold py-0.5">
             <Clock className="size-3 text-amber-600" />
-            Pending Review
+            Check Issued
           </Badge>
         );
+      }
+      if (disbStatus === "AUTHORIZED" || disbStatus === "RELEASED" || disbStatus === "CLAIMED") {
+        return (
+          <Badge className="bg-teal-50 text-teal-800 border-teal-300 text-xs gap-1 font-semibold py-0.5">
+            <CheckCircle2 className="size-3 text-teal-600" />
+            Disbursement Authorized
+          </Badge>
+        );
+      }
+      return (
+        <Badge className="bg-blue-50 text-blue-800 border-blue-300 text-xs gap-1 font-semibold py-0.5">
+          <CheckCircle2 className="size-3 text-blue-600" />
+          Endorsed to Grantor
+        </Badge>
+      );
     }
+
+    if (item.status === "CHANGES_REQUESTED") {
+      return (
+        <Badge className="bg-orange-50 text-orange-900 border-orange-300 text-xs gap-1 font-semibold py-0.5">
+          <AlertTriangle className="size-3 text-orange-600" />
+          Changes Requested
+        </Badge>
+      );
+    }
+
+    if (item.status === "REJECTED") {
+      return (
+        <Badge className="bg-rose-50 text-rose-900 border-rose-300 text-xs gap-1 font-semibold py-0.5">
+          <X className="size-3 text-rose-600" />
+          Rejected
+        </Badge>
+      );
+    }
+
+    return (
+      <Badge className="bg-amber-50 text-amber-900 border-amber-300 text-xs gap-1 font-semibold py-0.5">
+        <Clock className="size-3 text-amber-600" />
+        Pending Review
+      </Badge>
+    );
   };
 
   return (
@@ -201,7 +242,7 @@ export function EnrollmentAuditsTab({
 
                           <TableCell className="py-4 text-center!">
                             <div className="flex flex-col items-center gap-1">
-                              {getStatusBadge(item.status)}
+                              {getStatusBadge(item)}
                               {hasFlags && (
                                 <Badge
                                   variant="outline"

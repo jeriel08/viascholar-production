@@ -132,7 +132,7 @@ export function EnrollmentAuditDrawer({ enrollmentId, open, onClose, onReviewed 
       (rawDocUrl.startsWith("http://") ||
         rawDocUrl.startsWith("https://") ||
         rawDocUrl.startsWith("blob:") ||
-        rawDocUrl.startsWith("data:"))
+        rawDocUrl.startsWith("data:")),
   );
   const activeDocUrl = isValidDocUrl ? rawDocUrl : null;
 
@@ -331,21 +331,43 @@ export function EnrollmentAuditDrawer({ enrollmentId, open, onClose, onReviewed 
 
               {/* Action Buttons or Status Banner */}
               {enrollment.status === "APPROVED" || enrollment.status === "COMPLETED" ? (
-                <div className="pt-3 border-t border-slate-200 mt-auto flex items-center justify-between gap-3 shrink-0">
-                  <div className="flex items-center gap-2.5 text-xs text-emerald-800 bg-emerald-50/90 border border-emerald-200 rounded-xl px-4 py-2.5 w-full shadow-2xs">
-                    <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <span className="font-bold">
-                        {enrollment.status === "COMPLETED" ? "Enrollment Completed" : "Endorsed to Grantor"}
-                      </span>
-                      <p className="text-[11px] text-emerald-700 mt-0.5">
-                        {enrollment.status === "COMPLETED"
-                          ? "This enrollment and tuition disbursement have been fully processed and settled."
-                          : "This enrollment was approved by the coordinator and endorsed to the Grantor."}
-                      </p>
+                (() => {
+                  const disbStatus = enrollment.disbursement?.status;
+                  const title =
+                    enrollment.status === "COMPLETED"
+                      ? "Enrollment Completed"
+                      : disbStatus === "SETTLED"
+                        ? `Tuition Settled & Verified (${formatCurrency(Number(enrollment.disbursement?.amount ?? enrollment.total_assessment))})`
+                        : disbStatus === "OR_SUBMITTED"
+                          ? "Official Receipt Submitted"
+                          : disbStatus === "CHECK_ISSUED"
+                            ? `Check #${enrollment.disbursement?.check_number || "—"} Issued`
+                            : disbStatus === "AUTHORIZED" || disbStatus === "RELEASED" || disbStatus === "CLAIMED"
+                              ? "Disbursement Authorized"
+                              : "Endorsed to Grantor";
+                  const subtitle =
+                    enrollment.status === "COMPLETED" || disbStatus === "SETTLED"
+                      ? "This enrollment and tuition disbursement have been fully processed and settled."
+                      : disbStatus === "OR_SUBMITTED"
+                        ? "The official receipt has been uploaded and is awaiting verification."
+                        : disbStatus === "CHECK_ISSUED"
+                          ? "A check has been issued for this enrollment and is awaiting remittance."
+                          : disbStatus === "AUTHORIZED" || disbStatus === "RELEASED" || disbStatus === "CLAIMED"
+                            ? "The Grantor has authorized disbursement for this enrollment."
+                            : "This enrollment was approved by the coordinator and endorsed to the Grantor.";
+
+                  return (
+                    <div className="pt-3 border-t border-slate-200 mt-auto flex items-center justify-between gap-3 shrink-0">
+                      <div className="flex items-center gap-2.5 text-xs text-emerald-800 bg-emerald-50/90 border border-emerald-200 rounded-xl px-4 py-2.5 w-full shadow-2xs">
+                        <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+                        <div>
+                          <span className="font-bold">{title}</span>
+                          <p className="text-[11px] text-emerald-700 mt-0.5">{subtitle}</p>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  );
+                })()
               ) : enrollment.status === "REJECTED" ? (
                 <div className="pt-3 border-t border-slate-200 mt-auto flex items-center justify-between gap-3 shrink-0">
                   <div className="flex items-center gap-2.5 text-xs text-rose-800 bg-rose-50/90 border border-rose-200 rounded-xl px-4 py-2.5 w-full shadow-2xs">

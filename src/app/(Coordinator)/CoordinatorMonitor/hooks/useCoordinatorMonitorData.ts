@@ -135,6 +135,7 @@ export function useCoordinatorMonitorData() {
     socket.on("enrollment:changes_requested", handleRefresh);
     socket.on("application:stage_updated", handleRefresh);
     socket.on("contract:signed", handleRefresh);
+    socket.on("disbursement:created", handleRefresh);
     socket.on("disbursement:updated", handleRefresh);
     socket.on("grade_report:submitted", handleRefresh);
     socket.on("grade_report:verified", handleRefresh);
@@ -155,6 +156,7 @@ export function useCoordinatorMonitorData() {
       socket.off("enrollment:changes_requested", handleRefresh);
       socket.off("application:stage_updated", handleRefresh);
       socket.off("contract:signed", handleRefresh);
+      socket.off("disbursement:created", handleRefresh);
       socket.off("disbursement:updated", handleRefresh);
       socket.off("grade_report:submitted", handleRefresh);
       socket.off("grade_report:verified", handleRefresh);

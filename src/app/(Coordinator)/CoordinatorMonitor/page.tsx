@@ -138,6 +138,7 @@ export default function CoordinatorMonitorPage() {
           { value: "ALL", label: `All Enrollments (${enrollmentItems.length})` },
           { value: "PENDING", label: `Pending Review (${pendingCount})` },
           { value: "APPROVED", label: "Endorsed to Grantor" },
+          { value: "SETTLED", label: "Tuition Settled" },
           { value: "COMPLETED", label: "Completed" },
           { value: "CHANGES_REQUESTED", label: "Changes Requested" },
           { value: "REJECTED", label: "Rejected" },
