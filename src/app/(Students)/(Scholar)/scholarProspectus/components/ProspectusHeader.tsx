@@ -10,6 +10,7 @@ interface ProspectusHeaderProps {
   isFrozen: boolean;
   totalSubjects: number;
   hasPendingChangeRequest?: boolean;
+  canRequestAcademicChange?: boolean;
   onUploadProspectus: () => void;
   onUploadHistoricalCcg: () => void;
   onEditSubjects: () => void;
@@ -23,6 +24,7 @@ export function ProspectusHeader({
   isFrozen,
   totalSubjects,
   hasPendingChangeRequest = false,
+  canRequestAcademicChange = false,
   onUploadProspectus,
   onUploadHistoricalCcg,
   onEditSubjects,
@@ -85,17 +87,19 @@ export function ProspectusHeader({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onRequestAcademicChange}
-            disabled={hasPendingChangeRequest}
-            className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
-          >
-            <ArrowLeftRight className="size-3.5 text-navy" />
-            {hasPendingChangeRequest ? "Change Request Pending" : "Request Shift / Transfer"}
-          </Button>
+          {canRequestAcademicChange && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onRequestAcademicChange}
+              disabled={hasPendingChangeRequest}
+              className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
+            >
+              <ArrowLeftRight className="size-3.5 text-navy" />
+              {hasPendingChangeRequest ? "Change Request Pending" : "Request Shift / Transfer"}
+            </Button>
+          )}
 
           {!isFrozen && (
             <>

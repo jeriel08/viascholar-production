@@ -5,7 +5,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SocketContext } from "@/contexts/SocketContext";
 import {
+  type AcademicChangeEligibility,
   type AcademicChangeRequest,
+  getAcademicChangeEligibility,
   getMyAcademicChangeRequests,
   getMyBaseline,
   type ScholarBaselineState,
@@ -26,6 +28,7 @@ export default function ScholarProspectusPage() {
   const { socket } = useContext(SocketContext);
   const [data, setData] = useState<ScholarBaselineState | null>(null);
   const [changeRequests, setChangeRequests] = useState<AcademicChangeRequest[]>([]);
+  const [changeEligibility, setChangeEligibility] = useState<AcademicChangeEligibility | null>(null);
   const [loading, setLoading] = useState(true);
   const [submittingReview, setSubmittingReview] = useState(false);
 
@@ -39,7 +42,11 @@ export default function ScholarProspectusPage() {
   const fetchBaseline = useCallback(async () => {
     try {
       setLoading(true);
-      const [baselineRes, changesRes] = await Promise.allSettled([getMyBaseline(), getMyAcademicChangeRequests()]);
+      const [baselineRes, changesRes, eligibilityRes] = await Promise.allSettled([
+        getMyBaseline(),
+        getMyAcademicChangeRequests(),
+        getAcademicChangeEligibility(),
+      ]);
       if (baselineRes.status === "fulfilled") {
         setData(baselineRes.value);
       } else {
@@ -47,6 +54,9 @@ export default function ScholarProspectusPage() {
       }
       if (changesRes.status === "fulfilled") {
         setChangeRequests(changesRes.value || []);
+      }
+      if (eligibilityRes.status === "fulfilled") {
+        setChangeEligibility(eligibilityRes.value);
       }
     } catch (err) {
       console.error("Failed to load baseline state:", err);
@@ -74,7 +84,10 @@ export default function ScholarProspectusPage() {
     socket.on("baseline:school_selected", handleRefresh);
     socket.on("school_grading:verified", handleRefresh);
     socket.on("document:verified", handleRefresh);
+    socket.on("document:confirmed_by_applicant", handleRefresh);
+    socket.on("grade_report:submitted", handleRefresh);
     socket.on("grade_report:verified", handleRefresh);
+    socket.on("enrollment:submitted_for_review", handleRefresh);
     socket.on("enrollment:approved", handleRefresh);
     socket.on("enrollment:changes_requested", handleRefresh);
     socket.on("enrollment:rejected", handleRefresh);
@@ -89,7 +102,10 @@ export default function ScholarProspectusPage() {
       socket.off("baseline:school_selected", handleRefresh);
       socket.off("school_grading:verified", handleRefresh);
       socket.off("document:verified", handleRefresh);
+      socket.off("document:confirmed_by_applicant", handleRefresh);
+      socket.off("grade_report:submitted", handleRefresh);
       socket.off("grade_report:verified", handleRefresh);
+      socket.off("enrollment:submitted_for_review", handleRefresh);
       socket.off("enrollment:approved", handleRefresh);
       socket.off("enrollment:changes_requested", handleRefresh);
       socket.off("enrollment:rejected", handleRefresh);
@@ -170,6 +186,7 @@ export default function ScholarProspectusPage() {
               isFrozen={isFrozen}
               totalSubjects={subjects.length}
               hasPendingChangeRequest={hasPendingChangeRequest}
+              canRequestAcademicChange={Boolean(changeEligibility?.allowed)}
               onUploadProspectus={() => setOpenProspectusModal(true)}
               onUploadHistoricalCcg={() => setOpenHistoricalCcgModal(true)}
               onEditSubjects={() => setOpenEditSubjectsModal(true)}

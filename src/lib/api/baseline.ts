@@ -580,6 +580,21 @@ export interface AcademicChangeRequest {
   } | null;
 }
 
+export interface AcademicChangeEligibility {
+  allowed: boolean;
+  reason: string | null;
+  ongoing_term: {
+    enrollment_id: number;
+    academic_year: string;
+    semester: string;
+    status: string;
+  } | null;
+}
+
+export async function getAcademicChangeEligibility(): Promise<AcademicChangeEligibility> {
+  return apiGet<AcademicChangeEligibility>(`${B}/change-requests/eligibility`);
+}
+
 export async function getMyAcademicChangeRequests(): Promise<AcademicChangeRequest[]> {
   return apiGet<AcademicChangeRequest[]>(`${B}/change-requests/me`);
 }
