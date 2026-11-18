@@ -11,6 +11,7 @@ export interface DocumentVerifyDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDone: (stage?: Stage) => void;
+  allowBypassConfirmation?: boolean;
 }
 
 export function DocumentVerifyDialog({
@@ -19,6 +20,7 @@ export function DocumentVerifyDialog({
   open,
   onOpenChange,
   onDone,
+  allowBypassConfirmation = false,
 }: DocumentVerifyDialogProps) {
   if (!doc) return null;
 
@@ -31,6 +33,7 @@ export function DocumentVerifyDialog({
           onClose={() => onOpenChange(false)}
           onDone={onDone}
           isMobileDrawer={false}
+          allowBypassConfirmation={allowBypassConfirmation}
         />
       </DialogContent>
     </Dialog>

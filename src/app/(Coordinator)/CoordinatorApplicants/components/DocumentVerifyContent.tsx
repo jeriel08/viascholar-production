@@ -25,6 +25,7 @@ export interface DocumentVerifyContentProps {
   onClose: () => void;
   onDone: (stage?: Stage) => void;
   isMobileDrawer?: boolean;
+  allowBypassConfirmation?: boolean;
 }
 
 export function DocumentVerifyContent({
@@ -34,8 +35,9 @@ export function DocumentVerifyContent({
   onClose,
   onDone,
   isMobileDrawer = false,
+  allowBypassConfirmation = false,
 }: DocumentVerifyContentProps) {
-  const v = useDocumentVerify(doc, true, onDone);
+  const v = useDocumentVerify(doc, true, onDone, allowBypassConfirmation);
   const meta = doc ? getDocStatusMeta(doc.status) : null;
   const rawExtracted: ExtractedDataShape = useMemo(() => {
     return (doc?.extracted_data as ExtractedDataShape) || {};
@@ -44,8 +46,9 @@ export function DocumentVerifyContent({
   if (!doc || !meta) return null;
   const isVerified = doc.status === "VERIFIED";
   const isStudentConfirmed = doc.status === "STUDENT_CONFIRMED";
-  const canVerify = isStudentConfirmed;
-  const isReadOnly = !isStudentConfirmed;
+  const isBypassOverride = allowBypassConfirmation && !isStudentConfirmed && !isVerified;
+  const canVerify = isStudentConfirmed || isBypassOverride;
+  const isReadOnly = !canVerify;
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-white">
@@ -176,12 +179,32 @@ export function DocumentVerifyContent({
           <ScrollArea className="flex-1 min-h-0 h-full">
             <div className="flex flex-col gap-3.5 p-3.5 sm:gap-4 sm:p-5">
               {!isStudentConfirmed && !isVerified && (
-                <div className="flex items-center gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-300">
-                  <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div
+                  className={`flex items-center gap-2.5 rounded-lg border p-3 text-xs ${
+                    isBypassOverride
+                      ? "border-sky-200 bg-sky-50 text-sky-900"
+                      : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-300"
+                  }`}
+                >
+                  <AlertCircle
+                    className={`size-4 shrink-0 ${
+                      isBypassOverride ? "text-sky-600" : "text-amber-600 dark:text-amber-400"
+                    }`}
+                  />
                   <div className="flex-1 leading-relaxed">
-                    <span className="font-semibold">Awaiting Student Confirmation:</span> This document is currently in{" "}
-                    <strong>{meta.label}</strong> status. The applicant has not reviewed and confirmed their grades yet.
-                    You can preview the document, but you cannot verify it until the applicant confirms.
+                    {isBypassOverride ? (
+                      <>
+                        <span className="font-semibold">Bypassed Document Override:</span> This document is currently in{" "}
+                        <strong>{meta.label}</strong> status without student confirmation. Review the document and
+                        extracted details, then click <strong>Confirm & Verify</strong> to mark it verified.
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-semibold">Awaiting Student Confirmation:</span> This document is currently
+                        in <strong>{meta.label}</strong> status. The applicant has not reviewed and confirmed their
+                        grades yet. You can preview the document, but you cannot verify it until the applicant confirms.
+                      </>
+                    )}
                   </div>
                 </div>
               )}

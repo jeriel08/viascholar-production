@@ -350,6 +350,8 @@ export interface ScholarDetailDocument {
   file_type: string;
   status: string;
   rejection_reason?: string | null;
+  extracted_data?: Record<string, unknown> | null;
+  confirmed_data?: Record<string, unknown> | null;
   uploaded_at: string;
   verified_at?: string | null;
   reviewed_by_employee?: {

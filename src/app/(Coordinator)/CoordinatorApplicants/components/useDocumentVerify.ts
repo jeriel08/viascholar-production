@@ -6,11 +6,22 @@ import { generatePreviewPageUrls } from "@/app/(Students)/(Applicants)/Applicant
 import type { Stage } from "@/components/Coordinatorshared";
 import type { CarouselApi } from "@/components/ui/carousel";
 import { ApiError } from "@/lib/api";
-import { type GradeItem, requestDocumentChanges, type ScholarDocument, verifyDocument } from "@/lib/api/documents";
+import {
+  type GradeItem,
+  requestDocumentChanges,
+  type ScholarDocument,
+  staffVerifyDocument,
+  verifyDocument,
+} from "@/lib/api/documents";
 import { normalizeStage } from "./applicant-helpers";
 import { initialDocSummary, toEditableGradeItems } from "./document-helpers";
 
-export function useDocumentVerify(doc: ScholarDocument | null, open: boolean, onDone: (stage?: Stage) => void) {
+export function useDocumentVerify(
+  doc: ScholarDocument | null,
+  open: boolean,
+  onDone: (stage?: Stage) => void,
+  allowBypassConfirmation = false,
+) {
   const [carouselApi, setCarouselApi] = useState<CarouselApi>();
   const [currentPage, setCurrentPage] = useState(1);
   const [failedPages, setFailedPages] = useState<Record<number, boolean>>({});
@@ -79,7 +90,12 @@ export function useDocumentVerify(doc: ScholarDocument | null, open: boolean, on
     setGeneralAverage(units > 0 ? (weighted / units).toFixed(2) : "0");
   }
 
-  function buildPayload(): { academic_year?: string; general_average?: number; grade_items: GradeItem[] } {
+  function buildPayload(): {
+    academic_year?: string;
+    general_average?: number;
+    grade_items: GradeItem[];
+    bypass_student_confirmation?: boolean;
+  } {
     const parsedGa = generalAverage.trim() ? Number(generalAverage) : undefined;
     if (parsedGa !== undefined && (Number.isNaN(parsedGa) || parsedGa <= 0 || parsedGa > 100)) {
       throw new Error("General Average must be a valid number between 1.0 and 100.");
@@ -99,16 +115,35 @@ export function useDocumentVerify(doc: ScholarDocument | null, open: boolean, on
         units: Number(i.units) || 1,
         grade: Number(i.grade),
       })),
+      ...(allowBypassConfirmation && doc && doc.status !== "STUDENT_CONFIRMED"
+        ? { bypass_student_confirmation: true }
+        : {}),
     };
   }
 
   async function handleVerify() {
     if (!doc) return;
-    if (doc.status !== "STUDENT_CONFIRMED") {
+    if (doc.status === "VERIFIED") {
+      setFormError("This document is already verified.");
+      return;
+    }
+    if (doc.status !== "STUDENT_CONFIRMED" && !allowBypassConfirmation) {
       setFormError("Cannot verify: The applicant must review and confirm this document first.");
       return;
     }
     setFormError("");
+    if (allowBypassConfirmation && gradeItems.length === 0 && doc.document_type !== "CCG") {
+      setSubmitting(true);
+      try {
+        await staffVerifyDocument(doc.document_id, "Verified bypassed document without grade items.");
+        onDone();
+      } catch (err) {
+        setFormError(err instanceof ApiError ? err.message : "Failed to verify document.");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     let payload: ReturnType<typeof buildPayload>;
     try {
       payload = buildPayload();

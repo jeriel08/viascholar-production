@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { DocumentVerifyDialog } from "@/app/(Coordinator)/CoordinatorApplicants/components/DocumentVerifyDialog";
 import { CurriculumMetricsSummary } from "@/app/(Students)/(Scholar)/scholarProspectus/components/CurriculumMetricsSummary";
 import { GradingSystemCard } from "@/app/(Students)/(Scholar)/scholarProspectus/components/GradingSystemCard";
 import { ProspectusChecklistTable } from "@/app/(Students)/(Scholar)/scholarProspectus/components/ProspectusChecklistTable";
@@ -40,6 +42,7 @@ import {
   getCoordinatorScholarDetails,
   type ScholarDetailDocument,
 } from "@/lib/api/baseline";
+import { type DocumentStatus, type ScholarDocument, staffVerifyDocument } from "@/lib/api/documents";
 
 interface ScholarFullDetailsViewProps {
   scholarProfileId: number;
@@ -102,6 +105,27 @@ function isImageUrl(url: string, fileType?: string | null): boolean {
   return /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(url);
 }
 
+const GRADE_EVALUATION_DOC_TYPES = new Set([
+  "FORM_138",
+  "FORM_9",
+  "SF9",
+  "FORM_137",
+  "REPORT_CARD",
+  "TOR",
+  "TRANSCRIPT_OF_RECORDS",
+  "CCG",
+  "GRADE_REPORT",
+  "GRADE_SLIP",
+  "CERTIFIED_COPY_OF_GRADES",
+  "CERTIFICATE_OF_GRADES",
+]);
+
+function isGradeEvaluationDoc(docType?: string | null): boolean {
+  if (!docType) return false;
+  const normalized = docType.trim().toUpperCase().replace(/\s+/g, "_");
+  return GRADE_EVALUATION_DOC_TYPES.has(normalized);
+}
+
 export function ScholarFullDetailsView({
   scholarProfileId,
   backHref,
@@ -111,7 +135,14 @@ export function ScholarFullDetailsView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [docSearch, setDocSearch] = useState("");
-  const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string; fileType?: string | null } | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{
+    title: string;
+    url: string;
+    fileType?: string | null;
+    document?: ScholarDetailDocument;
+  } | null>(null);
+  const [verifyTargetDoc, setVerifyTargetDoc] = useState<ScholarDocument | null>(null);
+  const [verifyingDocId, setVerifyingDocId] = useState<number | null>(null);
 
   const loadDetails = useCallback(async () => {
     if (!Number.isInteger(scholarProfileId) || scholarProfileId <= 0) {
@@ -218,13 +249,68 @@ export function ScholarFullDetailsView({
   const healthMeta = HEALTH_META[metrics.health] ?? HEALTH_META.warn;
 
   const openDocumentPreview = (
-    doc: Pick<ScholarDetailDocument, "document_type" | "label" | "file_name" | "file_url" | "file_type">,
+    doc: Pick<ScholarDetailDocument, "document_type" | "label" | "file_name" | "file_url" | "file_type"> &
+      Partial<ScholarDetailDocument>,
   ) => {
     setPreviewDoc({
       title: doc.label || doc.file_name || formatStatusLabel(doc.document_type),
       url: doc.file_url,
       fileType: doc.file_type,
+      document: typeof doc.document_id === "number" && doc.status ? (doc as ScholarDetailDocument) : undefined,
     });
+  };
+
+  const toScholarDocument = (doc: ScholarDetailDocument): ScholarDocument => ({
+    document_id: doc.document_id,
+    scholar_profile_id: doc.scholar_profile_id,
+    document_type: doc.document_type,
+    label: doc.label,
+    file_name: doc.file_name,
+    file_url: doc.file_url,
+    file_size: doc.file_size,
+    file_type: doc.file_type,
+    status: doc.status as DocumentStatus,
+    rejection_reason: doc.rejection_reason,
+    extracted_data: doc.extracted_data ?? null,
+    confirmed_data: doc.confirmed_data ?? null,
+    uploaded_at: doc.uploaded_at,
+    verified_at: doc.verified_at,
+    scholar_profile: {
+      profile_id: profile.profile_id,
+      user_id: profile.user_id,
+      first_name: profile.first_name,
+      last_name: profile.last_name,
+      student_number: profile.student_number ?? undefined,
+      course_of_study: profile.course_of_study ?? undefined,
+      school_name: profile.school_name ?? undefined,
+      school_id: grading?.school_id ?? null,
+      academic_baseline_status: profile.academic_baseline_status,
+    },
+  });
+
+  const handleOpenVerify = (doc: ScholarDetailDocument) => {
+    if (doc.status === "VERIFIED") return;
+    if (isGradeEvaluationDoc(doc.document_type)) {
+      setPreviewDoc(null);
+      setVerifyTargetDoc(toScholarDocument(doc));
+      return;
+    }
+    openDocumentPreview(doc);
+  };
+
+  const handleDirectStaffVerify = async (doc: ScholarDetailDocument) => {
+    if (doc.status === "VERIFIED" || verifyingDocId === doc.document_id) return;
+    try {
+      setVerifyingDocId(doc.document_id);
+      const res = await staffVerifyDocument(doc.document_id);
+      toast.success(res.message || "Document verified successfully.");
+      setPreviewDoc(null);
+      await loadDetails();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to verify document.");
+    } finally {
+      setVerifyingDocId(null);
+    }
   };
 
   return (
@@ -577,7 +663,7 @@ export function ScholarFullDetailsView({
                       <TableHead className="md:w-28">Uploaded</TableHead>
                       <TableHead className="md:w-36">Status</TableHead>
                       <TableHead className="hidden md:table-cell md:w-44">Review Details</TableHead>
-                      <TableHead className="md:w-32 text-right">Action</TableHead>
+                      <TableHead className="md:w-48 text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -621,7 +707,18 @@ export function ScholarFullDetailsView({
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {doc.status !== "VERIFIED" && (
+                              <Button
+                                size="sm"
+                                onClick={() => handleOpenVerify(doc)}
+                                disabled={verifyingDocId === doc.document_id}
+                                className="h-8 px-2.5 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Verify
+                              </Button>
+                            )}
                             <Button
                               variant="outline"
                               size="sm"
@@ -924,14 +1021,35 @@ export function ScholarFullDetailsView({
           <DialogHeader>
             <div className="flex items-center justify-between gap-3 pr-6">
               <DialogTitle className="truncate text-base">{previewDoc?.title}</DialogTitle>
-              {previewDoc && (
-                <Button asChild variant="outline" size="sm" className="gap-1.5 shrink-0">
-                  <a href={previewDoc.url} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    Open Original
-                  </a>
-                </Button>
-              )}
+              <div className="flex items-center gap-2 shrink-0">
+                {previewDoc?.document && previewDoc.document.status !== "VERIFIED" && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      const doc = previewDoc.document;
+                      if (!doc) return;
+                      if (isGradeEvaluationDoc(doc.document_type)) {
+                        handleOpenVerify(doc);
+                      } else {
+                        void handleDirectStaffVerify(doc);
+                      }
+                    }}
+                    disabled={verifyingDocId === previewDoc.document.document_id}
+                    className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {verifyingDocId === previewDoc.document.document_id ? "Verifying..." : "Verify Document"}
+                  </Button>
+                )}
+                {previewDoc && (
+                  <Button asChild variant="outline" size="sm" className="gap-1.5 shrink-0">
+                    <a href={previewDoc.url} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Open Original
+                    </a>
+                  </Button>
+                )}
+              </div>
             </div>
           </DialogHeader>
           {previewDoc && (
@@ -945,6 +1063,20 @@ export function ScholarFullDetailsView({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Grade / Bypassed Document Verification Dialog */}
+      <DocumentVerifyDialog
+        document={verifyTargetDoc}
+        applicantName={fullName}
+        open={Boolean(verifyTargetDoc)}
+        onOpenChange={(open) => !open && setVerifyTargetDoc(null)}
+        allowBypassConfirmation={true}
+        onDone={() => {
+          setVerifyTargetDoc(null);
+          toast.success("Document verified successfully.");
+          void loadDetails();
+        }}
+      />
     </div>
   );
 }

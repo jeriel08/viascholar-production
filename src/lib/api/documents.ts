@@ -234,9 +234,14 @@ export function verifyDocument(
     general_average?: number;
     grade_items?: GradeItem[];
     notes?: string;
+    bypass_student_confirmation?: boolean;
   },
 ) {
   return apiPatch<VerifyDocumentResult>(`${B}/${id}/verify`, data);
+}
+
+export function staffVerifyDocument(id: number, notes?: string) {
+  return apiPatch<{ document: ScholarDocument; message: string }>(`${B}/${id}/staff-verify`, { notes });
 }
 
 export interface VerifyDocumentResult {
@@ -247,7 +252,7 @@ export interface VerifyDocumentResult {
     gpa: number | string;
     status: string;
     is_eligible: boolean;
-  };
+  } | null;
   isEligible: boolean;
   evaluationFlag: string;
   application: { application_id: number; status: string; stage: string } | null;
