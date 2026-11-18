@@ -101,11 +101,12 @@ export function UploadProspectusModal({ open, onOpenChange, onSuccess }: UploadP
           <div className="p-3.5 bg-tint/50 rounded-xl text-xs space-y-1 text-muted-foreground border border-line">
             <div className="font-bold text-navy flex items-center gap-1.5 text-[11px]">
               <Sparkles className="size-3.5 text-amber" />
-              Automated Curriculum Extraction
+              Automated Curriculum & Credited Grade Extraction
             </div>
             <p className="text-[11px] leading-relaxed">
-              Our document parser reads course codes, units, descriptive titles, and prerequisites across all 4 years to
-              build your academic checklist.
+              Please upload your official prospectus <strong>with your credited subjects and grades included</strong>.
+              Our document parser reads course codes, units, prerequisites, and credited grades so they are recorded on
+              your prospectus for accurate progress tracking.
             </p>
           </div>
 

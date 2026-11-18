@@ -1,6 +1,8 @@
 "use client";
 
+import { AlertTriangle, Info } from "lucide-react";
 import { useCallback, useContext, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
@@ -16,14 +18,13 @@ import {
 } from "@/lib/api/baseline";
 import { AcademicChangeStatusBanner } from "./components/AcademicChangeStatusBanner";
 import { CurriculumMetricsSummary } from "./components/CurriculumMetricsSummary";
-import { EditSubjectsModal } from "./components/EditSubjectsModal";
 import { GradingSystemCard } from "./components/GradingSystemCard";
+import { PreviewProspectusDialog } from "./components/PreviewProspectusDialog";
 import { ProspectusChecklistTable } from "./components/ProspectusChecklistTable";
 import { ProspectusHeader } from "./components/ProspectusHeader";
 import { RequestAcademicChangeDrawer } from "./components/RequestAcademicChangeDrawer";
 import { SchoolSelectionModal } from "./components/SchoolSelectionModal";
 import { ShiftProspectusUploadCard } from "./components/ShiftProspectusUploadCard";
-import { UploadHistoricalCcgModal } from "./components/UploadHistoricalCcgModal";
 import { UploadProspectusModal } from "./components/UploadProspectusModal";
 
 export default function ScholarProspectusPage() {
@@ -38,8 +39,7 @@ export default function ScholarProspectusPage() {
   // Modals & drawers state
   const [openSchoolModal, setOpenSchoolModal] = useState(false);
   const [openProspectusModal, setOpenProspectusModal] = useState(false);
-  const [openHistoricalCcgModal, setOpenHistoricalCcgModal] = useState(false);
-  const [openEditSubjectsModal, setOpenEditSubjectsModal] = useState(false);
+  const [openPreviewModal, setOpenPreviewModal] = useState(false);
   const [openShiftDrawer, setOpenShiftDrawer] = useState(false);
 
   const fetchBaseline = useCallback(async () => {
@@ -118,12 +118,20 @@ export default function ScholarProspectusPage() {
   }, [socket, fetchBaseline]);
 
   const handleSubmitForReview = async () => {
+    if (isViewingOldProgramProspectus) {
+      toast.error(
+        "Please upload your new program prospectus (with credited grades) before submitting for Coordinator review.",
+      );
+      return;
+    }
     try {
       setSubmittingReview(true);
       await submitBaselineForReview();
+      toast.success("New prospectus submitted for Coordinator review.");
       await Promise.allSettled([fetchBaseline(), refreshUser()]);
     } catch (err) {
       console.error("Failed to submit for review:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to submit prospectus for review.");
     } finally {
       setSubmittingReview(false);
     }
@@ -137,9 +145,31 @@ export default function ScholarProspectusPage() {
   const isFrozen = data?.metrics.is_baseline_frozen ?? false;
   const subjects = data?.prospectus?.subjects ?? [];
   const latestChangeRequest = changeRequests[0] ?? null;
+  const latestApprovedRequest = changeRequests.find((r) => r.status === "APPROVED") ?? null;
   const hasPendingChangeRequest = changeRequests.some((r) => r.status === "PENDING_GRANTOR");
   const isShiftingPendingUpload =
     data?.academic_baseline_status === "PENDING_SHIFT_PROSPECTUS" && subjects.length === 0;
+  const shiftReviewedAtMs = latestApprovedRequest?.reviewed_at
+    ? new Date(latestApprovedRequest.reviewed_at).getTime()
+    : 0;
+  const prospectusDocUploadedAtMs = data?.prospectus?.document?.uploaded_at
+    ? new Date(data.prospectus.document.uploaded_at).getTime()
+    : data?.prospectus?.updated_at
+      ? new Date(data.prospectus.updated_at).getTime()
+      : 0;
+  const isViewingOldProgramProspectus =
+    data?.academic_baseline_status === "PENDING_SHIFT_PROSPECTUS" &&
+    subjects.length > 0 &&
+    (!data?.prospectus?.document?.uploaded_at ||
+      (shiftReviewedAtMs > 0 && prospectusDocUploadedAtMs <= shiftReviewedAtMs));
+  const hasUploadedCurrentProspectus =
+    Boolean(data?.prospectus?.document?.file_url) && subjects.length > 0 && !isViewingOldProgramProspectus;
+  const hasZeroCreditedAdvisory =
+    !isFrozen &&
+    !isShiftingPendingUpload &&
+    !isViewingOldProgramProspectus &&
+    subjects.length > 0 &&
+    (data?.metrics.credited_subjects ?? 0) === 0;
 
   return (
     <div className="flex min-h-full flex-col bg-[#FAF9F7]">
@@ -176,15 +206,64 @@ export default function ScholarProspectusPage() {
               baselineStatus={data?.academic_baseline_status || "PENDING_SCHOOL_SELECTION"}
               isFrozen={isFrozen}
               totalSubjects={subjects.length}
+              hasUploadedProspectus={hasUploadedCurrentProspectus}
+              isViewingOldProspectus={isViewingOldProgramProspectus}
               hasPendingChangeRequest={hasPendingChangeRequest}
               canRequestAcademicChange={Boolean(changeEligibility?.allowed)}
               onUploadProspectus={() => setOpenProspectusModal(true)}
-              onUploadHistoricalCcg={() => setOpenHistoricalCcgModal(true)}
-              onEditSubjects={() => setOpenEditSubjectsModal(true)}
+              onPreviewProspectus={() => setOpenPreviewModal(true)}
               onSubmitForReview={handleSubmitForReview}
               onRequestAcademicChange={() => setOpenShiftDrawer(true)}
               submittingReview={submittingReview}
             />
+
+            {/* Reminder: Upload prospectus with credited grades (before a new prospectus is uploaded) */}
+            {!isFrozen && !isShiftingPendingUpload && !hasUploadedCurrentProspectus && (
+              <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/75 px-4 py-3 text-xs text-amber-950">
+                <Info className="size-4 text-amber-700 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  <strong>Reminder:</strong> Please upload your official prospectus{" "}
+                  <strong>with your credited subjects and grades included</strong> (such as your evaluated program
+                  checklist) so credited subjects are automatically scanned and recorded in the system for curriculum
+                  progress tracking.
+                </p>
+              </div>
+            )}
+
+            {/* Advisory when uploaded prospectus has 0 credited subjects */}
+            {hasZeroCreditedAdvisory && (
+              <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50/90 px-4 py-3 text-xs text-amber-950">
+                <AlertTriangle className="size-4 text-amber-700 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  <strong>Advisory — No Credited Subjects Detected:</strong> None of the scanned subjects on this
+                  prospectus are marked as credited or passed. If you have completed or credited subjects from your
+                  previous term/program, click <strong>Preview Submitted Prospectus</strong> above to review flags and
+                  replace this file with your evaluated prospectus showing credited grades before submitting for review.
+                </p>
+              </div>
+            )}
+
+            {/* Note when scholar has not uploaded/submitted a new prospectus yet and is viewing the previous program's prospectus */}
+            {isViewingOldProgramProspectus && (
+              <div className="flex items-start gap-2.5 rounded-2xl border border-indigo-200 bg-indigo-50/80 px-4 py-3 text-xs text-indigo-950">
+                <AlertTriangle className="size-4 text-indigo-700 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  <strong>Old Program Prospectus Notice:</strong> You have not submitted a new prospectus yet. The
+                  curriculum checklist you are currently viewing is still the{" "}
+                  <strong>
+                    old prospectus from your previous program
+                    {latestApprovedRequest?.current_course_of_study
+                      ? ` (${latestApprovedRequest.current_course_of_study}${
+                          latestApprovedRequest.current_school_name
+                            ? ` · ${latestApprovedRequest.current_school_name}`
+                            : ""
+                        })`
+                      : ""}
+                  </strong>
+                  . Click <strong>Upload Prospectus</strong> above to upload your new prospectus with credited grades.
+                </p>
+              </div>
+            )}
 
             {/* 2. Institution Grading Scale Banner */}
             <GradingSystemCard
@@ -232,20 +311,14 @@ export default function ScholarProspectusPage() {
         onSuccess={handleBaselineRefresh}
       />
 
-      <UploadHistoricalCcgModal
-        open={openHistoricalCcgModal}
-        onOpenChange={setOpenHistoricalCcgModal}
-        onSuccess={handleBaselineRefresh}
-      />
-
-      <EditSubjectsModal
-        open={openEditSubjectsModal}
-        onOpenChange={setOpenEditSubjectsModal}
-        subjects={subjects}
-        curriculumYear={data?.prospectus?.curriculum_year}
-        courseName={data?.prospectus?.course_name}
-        courseCode={data?.prospectus?.course_code}
-        onSuccess={handleBaselineRefresh}
+      <PreviewProspectusDialog
+        open={openPreviewModal}
+        onOpenChange={setOpenPreviewModal}
+        prospectus={data?.prospectus}
+        metrics={data?.metrics}
+        baselineStatus={data?.academic_baseline_status || "PENDING_SCHOOL_SELECTION"}
+        isFrozen={isFrozen}
+        onReplace={() => setOpenProspectusModal(true)}
       />
 
       <RequestAcademicChangeDrawer

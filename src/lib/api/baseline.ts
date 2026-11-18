@@ -59,6 +59,10 @@ export interface ScholarProspectus {
     file_name: string;
     file_url: string;
     file_type: string;
+    file_size?: string | null;
+    status?: string;
+    rejection_reason?: string | null;
+    extracted_data?: Record<string, unknown> | null;
     uploaded_at: string;
   } | null;
   frozen_by_employee?: {
@@ -188,34 +192,7 @@ export async function updateProspectusSubjects(
   return apiPut<{ message: string; prospectus: ScholarProspectus }>(`${B}/prospectus/subjects`, data);
 }
 
-// 5. Upload Historical CCG
-export async function uploadHistoricalCcg(formData: FormData): Promise<{
-  message: string;
-  matched_credited: Array<{ subject_code: string; grade: number; title: string }>;
-  unmapped_items: Array<{ subject_code: string; grade: number }>;
-  prospectus: ScholarProspectus;
-  academic_baseline_status: string;
-}> {
-  const preparedFormData = new FormData();
-  for (const [key, val] of formData.entries()) {
-    if (val instanceof File) {
-      const compressed = await compressDocumentImage(val);
-      preparedFormData.append(key, compressed);
-    } else {
-      preparedFormData.append(key, val);
-    }
-  }
-
-  return apiPost<{
-    message: string;
-    matched_credited: Array<{ subject_code: string; grade: number; title: string }>;
-    unmapped_items: Array<{ subject_code: string; grade: number }>;
-    prospectus: ScholarProspectus;
-    academic_baseline_status: string;
-  }>(`${B}/upload-historical-ccg`, preparedFormData);
-}
-
-// 6. Submit for review
+// 5. Submit for review
 export async function submitBaselineForReview(): Promise<{
   message: string;
   academic_baseline_status: string;
@@ -229,7 +206,10 @@ export async function getCoordinatorPendingBaselines(): Promise<PendingBaselineI
 }
 
 // 8. Coordinator: Review Detail
-export async function getCoordinatorBaselineReview(scholarProfileId: number): Promise<{
+export async function getCoordinatorBaselineReview(
+  scholarProfileId: number,
+  refresh = false,
+): Promise<{
   scholar_profile: {
     profile_id: number;
     student_name: string;
@@ -251,6 +231,7 @@ export async function getCoordinatorBaselineReview(scholarProfileId: number): Pr
     file_size?: string | null;
     uploaded_at: string;
   }>;
+  awaiting_new_prospectus_upload?: boolean;
   metrics: {
     total_subjects: number;
     total_units: number;
@@ -259,7 +240,7 @@ export async function getCoordinatorBaselineReview(scholarProfileId: number): Pr
     is_frozen: boolean;
   };
 }> {
-  return apiGet(`${B}/coordinator/review/${scholarProfileId}`);
+  return apiGet(`${B}/coordinator/review/${scholarProfileId}${refresh ? "?refresh=true" : ""}`);
 }
 
 // 9. Coordinator: Update subjects

@@ -106,8 +106,9 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
       <div>
         <h2 className="text-lg font-bold text-navy tracking-tight">Upload Your Curriculum Prospectus</h2>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Upload your official university curriculum evaluation sheet, portal program checklist, or catalog brochure.
-          The system will automatically read your degree requirements.
+          Upload your official university curriculum evaluation sheet, portal program checklist, or catalog brochure
+          with your credited subjects and grades included. The system will automatically scan and record your degree
+          requirements and credited grades for progress tracking.
         </p>
       </div>
 

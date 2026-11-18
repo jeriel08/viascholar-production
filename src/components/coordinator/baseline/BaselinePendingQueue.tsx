@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Clock, Eye, FileUp, History, Lock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Eye, FileUp, Lock } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -79,7 +79,7 @@ export function BaselinePendingQueue({
       case "PENDING_HISTORICAL_CCG":
         return (
           <Badge className="bg-blue-50 text-blue-900 border-blue-300 gap-1 text-xs font-semibold py-0.5">
-            <History className="w-3 h-3 text-blue-600" /> Awaiting CCG
+            <Clock className="w-3 h-3 text-blue-600" /> Draft Uploaded
           </Badge>
         );
       case "PENDING_SHIFT_PROSPECTUS":

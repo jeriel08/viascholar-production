@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpen, CheckCircle2, FileUp, Loader2, Sparkles, UploadCloud, X } from "lucide-react";
+import { AlertCircle, ArrowRight, BookOpen, CheckCircle2, FileUp, Loader2, Sparkles, UploadCloud, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -77,6 +77,16 @@ export function ShiftProspectusUploadCard({ courseName, schoolName, onSuccess }:
               </p>
             </div>
           </div>
+        </div>
+
+        {/* Reminder: Upload prospectus with credited grades */}
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/75 px-4 py-3 text-xs text-amber-950">
+          <AlertCircle className="size-4 text-amber-700 shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            <strong>Important Reminder:</strong> Please upload your official prospectus or program evaluation sheet{" "}
+            <strong>with your credited subjects and grades included</strong>. Our scanner will automatically detect and
+            record your credited subjects and grades in the system for accurate curriculum progress tracking.
+          </p>
         </div>
 
         {/* File Dropzone */}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, CheckCircle2, Clock, FileUp, History, Lock, Pencil, Send } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, Clock, Eye, FileUp, Lock, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,11 +9,12 @@ interface ProspectusHeaderProps {
   baselineStatus: string;
   isFrozen: boolean;
   totalSubjects: number;
+  hasUploadedProspectus?: boolean;
+  isViewingOldProspectus?: boolean;
   hasPendingChangeRequest?: boolean;
   canRequestAcademicChange?: boolean;
   onUploadProspectus: () => void;
-  onUploadHistoricalCcg: () => void;
-  onEditSubjects: () => void;
+  onPreviewProspectus: () => void;
   onSubmitForReview: () => void;
   onRequestAcademicChange: () => void;
   submittingReview: boolean;
@@ -23,11 +24,12 @@ export function ProspectusHeader({
   baselineStatus,
   isFrozen,
   totalSubjects,
+  hasUploadedProspectus = false,
+  isViewingOldProspectus = false,
   hasPendingChangeRequest = false,
   canRequestAcademicChange = false,
   onUploadProspectus,
-  onUploadHistoricalCcg,
-  onEditSubjects,
+  onPreviewProspectus,
   onSubmitForReview,
   onRequestAcademicChange,
   submittingReview,
@@ -50,7 +52,7 @@ export function ProspectusHeader({
     if (baselineStatus === "PENDING_HISTORICAL_CCG") {
       return (
         <Badge className="bg-blue-50 text-blue-800 border-blue-300 gap-1.5 px-3 py-1 text-xs font-semibold">
-          <History className="size-3.5 text-blue-700" /> Historical CCG Required
+          <Clock className="size-3.5 text-blue-700" /> Checklist Draft Ready
         </Badge>
       );
     }
@@ -108,8 +110,19 @@ export function ProspectusHeader({
             </Button>
           )}
 
-          {!isFrozen && (
-            <>
+          {hasUploadedProspectus ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onPreviewProspectus}
+              className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
+            >
+              <Eye className="size-3.5 text-navy" />
+              Preview Submitted Prospectus
+            </Button>
+          ) : (
+            !isFrozen && (
               <Button
                 type="button"
                 variant="outline"
@@ -120,45 +133,24 @@ export function ProspectusHeader({
                 <FileUp className="size-3.5 text-navy" />
                 Upload Prospectus
               </Button>
+            )
+          )}
 
+          {!isFrozen &&
+            totalSubjects > 0 &&
+            baselineStatus !== "PENDING_COORDINATOR_REVIEW" &&
+            !isViewingOldProspectus && (
               <Button
                 type="button"
-                variant="outline"
                 size="sm"
-                onClick={onUploadHistoricalCcg}
-                className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
+                onClick={onSubmitForReview}
+                disabled={submittingReview}
+                className="h-8 gap-1.5 rounded-lg bg-navy px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-navy/90"
               >
-                <History className="size-3.5 text-navy" />
-                Upload Past CCG
+                <Send className="size-3.5 text-white" />
+                {submittingReview ? "Submitting..." : "Submit for Review"}
               </Button>
-
-              {totalSubjects > 0 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={onEditSubjects}
-                  className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
-                >
-                  <Pencil className="size-3.5 text-navy" />
-                  Edit
-                </Button>
-              )}
-
-              {totalSubjects > 0 && baselineStatus !== "PENDING_COORDINATOR_REVIEW" && (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={onSubmitForReview}
-                  disabled={submittingReview}
-                  className="h-8 gap-1.5 rounded-lg bg-navy px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-navy/90"
-                >
-                  <Send className="size-3.5 text-white" />
-                  {submittingReview ? "Submitting..." : "Submit for Review"}
-                </Button>
-              )}
-            </>
-          )}
+            )}
         </div>
       </CardContent>
     </Card>

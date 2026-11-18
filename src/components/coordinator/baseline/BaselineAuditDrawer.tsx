@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,6 +65,7 @@ interface BaselineReviewResponse {
   school_grading_system?: SchoolGradingSystem | null;
   prospectus?: ScholarProspectus | null;
   documents?: ReviewDocument[];
+  awaiting_new_prospectus_upload?: boolean;
   metrics: {
     total_subjects: number;
     total_units: number;
@@ -84,7 +86,8 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
   const fetchReview = useCallback(async (id: number) => {
     try {
       setLoading(true);
-      const res = (await getCoordinatorBaselineReview(id)) as BaselineReviewResponse;
+      setSelectedDocIndex(0);
+      const res = (await getCoordinatorBaselineReview(id, true)) as BaselineReviewResponse;
       setData(res);
       if (res.prospectus?.subjects) {
         setSubjectsList(
@@ -99,9 +102,12 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
             grade: s.grade != null ? Number(s.grade) : undefined,
           })),
         );
+      } else {
+        setSubjectsList([]);
       }
     } catch (err) {
       console.error("Failed to fetch baseline review:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to load baseline review.");
     } finally {
       setLoading(false);
     }
@@ -148,10 +154,12 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
       await coordinatorUpdateSubjects(data.prospectus.prospectus_id, {
         subjects: subjectsList,
       });
+      toast.success("Prospectus subjects updated.");
       if (scholarProfileId) fetchReview(scholarProfileId);
       onSuccess();
     } catch (err) {
       console.error("Failed to save subjects:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to save prospectus edits.");
     } finally {
       setSaving(false);
     }
@@ -162,10 +170,12 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
     try {
       setActionLoading(true);
       await freezeBaseline(data.prospectus.prospectus_id);
+      toast.success("Academic baseline frozen and approved.");
       if (scholarProfileId) fetchReview(scholarProfileId);
       onSuccess();
     } catch (err) {
       console.error("Failed to freeze baseline:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to freeze baseline.");
     } finally {
       setActionLoading(false);
     }
@@ -176,10 +186,12 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
     try {
       setActionLoading(true);
       await unfreezeBaseline(data.prospectus.prospectus_id);
+      toast.success("Academic baseline unlocked for edits.");
       if (scholarProfileId) fetchReview(scholarProfileId);
       onSuccess();
     } catch (err) {
       console.error("Failed to unfreeze baseline:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to unfreeze baseline.");
     } finally {
       setActionLoading(false);
     }
@@ -202,6 +214,10 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
   const isFrozen = data?.prospectus?.is_frozen || false;
   const school = data?.school_grading_system as SchoolGradingSystem | null;
   const scholar = data?.scholar_profile;
+  const isAwaitingShiftProspectus = Boolean(
+    data?.awaiting_new_prospectus_upload ||
+      (scholar?.academic_baseline_status === "PENDING_SHIFT_PROSPECTUS" && !data?.prospectus),
+  );
   const rawFileUrl = currentDoc?.file_url;
   const isFileUrlValid = Boolean(
     rawFileUrl &&
@@ -260,6 +276,10 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
                   </span>
                 )}
               </div>
+            ) : isAwaitingShiftProspectus ? (
+              <Badge className="bg-indigo-50 text-indigo-800 border-indigo-200 text-xs py-1">
+                Shift — Awaiting New Prospectus
+              </Badge>
             ) : (
               <Badge className="bg-amber-500/15 text-amber-700 border-amber-500/30 text-xs py-1">
                 Awaiting Coordinator Approval
@@ -432,6 +452,18 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
                     </p>
                   </div>
                 </div>
+              ) : isAwaitingShiftProspectus ? (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-3.5 flex items-start gap-2.5 shrink-0">
+                  <AlertTriangle className="size-4 text-indigo-700 shrink-0 mt-0.5" />
+                  <div className="space-y-1 text-xs text-indigo-950">
+                    <span className="font-bold block">Shift / Transfer Approved — Awaiting New Prospectus</span>
+                    <p className="text-[11px] text-indigo-800 leading-relaxed">
+                      This scholar has not uploaded their new program prospectus yet. The previous program&apos;s
+                      prospectus is hidden from this audit view and cannot be edited or frozen until the new
+                      prospectus is uploaded.
+                    </p>
+                  </div>
+                </div>
               ) : (
                 <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 flex items-center gap-2 shrink-0">
                   <AlertTriangle className="size-4 text-amber-600 shrink-0" />
@@ -441,96 +473,119 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
                 </div>
               )}
 
-              {/* Subject Table Column Headers */}
-              <div className="grid grid-cols-12 gap-2 px-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider shrink-0">
-                <div className="col-span-3">Code</div>
-                <div className="col-span-4">Descriptive Title</div>
-                <div className="col-span-2">Status</div>
-                <div className="col-span-2">Grade</div>
-                {!isFrozen && <div className="col-span-1 text-right">Action</div>}
-              </div>
+              {!isFrozen && !isAwaitingShiftProspectus && subjectsList.length > 0 && creditedUnits === 0 && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 flex items-start gap-2 shrink-0 text-[11px] text-amber-950">
+                  <AlertTriangle className="size-3.5 text-amber-700 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Zero Credited Subjects Detected:</strong> Double-check the uploaded document on the left to
+                    verify whether credited courses/grades were missed before freezing.
+                  </span>
+                </div>
+              )}
 
-              {/* Editable Subjects Table */}
-              <div className="flex-1 overflow-y-auto pr-1 space-y-2">
-                {subjectsList.map((sub, idx) => (
-                  <div
-                    key={sub.subject_id ? `subj-id-${sub.subject_id}` : `subj-idx-${sub.subject_code}-${idx}`}
-                    className="p-2.5 bg-white rounded-xl border border-slate-200 grid grid-cols-12 gap-2 items-center text-xs shadow-xs"
-                  >
-                    <div className="col-span-3">
-                      <Input
-                        value={sub.subject_code}
-                        onChange={(e) => handleFieldChange(idx, "subject_code", e.target.value)}
-                        className="h-8 text-xs font-mono py-1"
-                        disabled={isFrozen}
-                      />
-                    </div>
-                    <div className="col-span-4">
-                      <Input
-                        value={sub.descriptive_title}
-                        onChange={(e) => handleFieldChange(idx, "descriptive_title", e.target.value)}
-                        className="h-8 text-xs py-1"
-                        disabled={isFrozen}
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      <Select
-                        value={sub.status || "UNTAKEN"}
-                        onValueChange={(val) => handleFieldChange(idx, "status", val)}
-                        disabled={isFrozen}
+              {!isAwaitingShiftProspectus ? (
+                <>
+                  {/* Subject Table Column Headers */}
+                  <div className="grid grid-cols-12 gap-2 px-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider shrink-0">
+                    <div className="col-span-3">Code</div>
+                    <div className="col-span-4">Descriptive Title</div>
+                    <div className="col-span-2">Status</div>
+                    <div className="col-span-2">Grade</div>
+                    {!isFrozen && <div className="col-span-1 text-right">Action</div>}
+                  </div>
+
+                  {/* Editable Subjects Table */}
+                  <div className="flex-1 overflow-y-auto pr-1 space-y-2">
+                    {subjectsList.map((sub, idx) => (
+                      <div
+                        key={sub.subject_id ? `subj-id-${sub.subject_id}` : `subj-idx-${sub.subject_code}-${idx}`}
+                        className="p-2.5 bg-white rounded-xl border border-slate-200 grid grid-cols-12 gap-2 items-center text-xs shadow-xs"
                       >
-                        <SelectTrigger size="sm" className="h-8 text-xs py-1">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="UNTAKEN">Untaken</SelectItem>
-                          <SelectItem value="CREDITED">Credited</SelectItem>
-                          <SelectItem value="ENROLLED">Enrolled</SelectItem>
-                          <SelectItem value="PASSED">Passed</SelectItem>
-                          <SelectItem value="FAILED">Failed</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="col-span-2">
-                      <Input
-                        type="number"
-                        step="0.1"
-                        placeholder="Grade"
-                        value={sub.grade ?? ""}
-                        onChange={(e) =>
-                          handleFieldChange(idx, "grade", e.target.value ? parseFloat(e.target.value) : undefined)
-                        }
-                        className="h-8 text-xs font-mono py-1"
-                        disabled={isFrozen}
-                      />
-                    </div>
-                    {!isFrozen && (
-                      <div className="col-span-1 flex justify-end">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleRemoveSubject(idx)}
-                          className="h-8 w-8 text-slate-400 hover:text-rose-600"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
+                        <div className="col-span-3">
+                          <Input
+                            value={sub.subject_code}
+                            onChange={(e) => handleFieldChange(idx, "subject_code", e.target.value)}
+                            className="h-8 text-xs font-mono py-1"
+                            disabled={isFrozen}
+                          />
+                        </div>
+                        <div className="col-span-4">
+                          <Input
+                            value={sub.descriptive_title}
+                            onChange={(e) => handleFieldChange(idx, "descriptive_title", e.target.value)}
+                            className="h-8 text-xs py-1"
+                            disabled={isFrozen}
+                          />
+                        </div>
+                        <div className="col-span-2">
+                          <Select
+                            value={sub.status || "UNTAKEN"}
+                            onValueChange={(val) => handleFieldChange(idx, "status", val)}
+                            disabled={isFrozen}
+                          >
+                            <SelectTrigger size="sm" className="h-8 text-xs py-1">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="UNTAKEN">Untaken</SelectItem>
+                              <SelectItem value="CREDITED">Credited</SelectItem>
+                              <SelectItem value="ENROLLED">Enrolled</SelectItem>
+                              <SelectItem value="PASSED">Passed</SelectItem>
+                              <SelectItem value="FAILED">Failed</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="col-span-2">
+                          <Input
+                            type="number"
+                            step="0.1"
+                            placeholder="Grade"
+                            value={sub.grade ?? ""}
+                            onChange={(e) =>
+                              handleFieldChange(idx, "grade", e.target.value ? parseFloat(e.target.value) : undefined)
+                            }
+                            className="h-8 text-xs font-mono py-1"
+                            disabled={isFrozen}
+                          />
+                        </div>
+                        {!isFrozen && (
+                          <div className="col-span-1 flex justify-end">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveSubject(idx)}
+                              className="h-8 w-8 text-slate-400 hover:text-rose-600"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        )}
                       </div>
+                    ))}
+
+                    {!isFrozen && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAddSubject}
+                        className="w-full gap-1 text-xs h-8 border-dashed"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Subject
+                      </Button>
                     )}
                   </div>
-                ))}
-
-                {!isFrozen && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleAddSubject}
-                    className="w-full gap-1 text-xs h-8 border-dashed"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add Subject
-                  </Button>
-                )}
-              </div>
+                </>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs text-slate-500">
+                  <BookOpen className="size-8 text-slate-400 mb-2" />
+                  <p className="font-semibold text-slate-700">Waiting for scholar to upload new prospectus</p>
+                  <p className="mt-1 max-w-sm">
+                    Once the scholar uploads and submits their new program prospectus, the extracted subjects and
+                    document preview will appear here for verification.
+                  </p>
+                </div>
+              )}
 
               {/* Action Buttons */}
               <div className="pt-3 border-t border-slate-200 mt-auto flex items-center justify-between gap-3 shrink-0">
@@ -539,7 +594,16 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {!isFrozen ? (
+                  {isAwaitingShiftProspectus ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onOpenChange(false)}
+                      className="h-9.5 rounded-xl text-xs font-semibold px-4"
+                    >
+                      Close
+                    </Button>
+                  ) : !isFrozen ? (
                     <>
                       <Button
                         variant="outline"
