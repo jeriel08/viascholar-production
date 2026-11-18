@@ -62,6 +62,9 @@ function getErrorMessage(status: number, data: unknown): string {
   if (status === 401) return "Invalid email or password.";
   if (status === 403) return "You do not have permission to perform this action.";
   if (status === 404) return "The requested resource was not found.";
+  if (status === 413) {
+    return "The uploaded file is too large for the server. Please upload a file under 4 MB (or compress the PDF/image) and try again.";
+  }
   if (status >= 500) return "Something went wrong on our end. Please try again later.";
   return "An unexpected error occurred. Please try again.";
 }

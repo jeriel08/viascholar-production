@@ -105,12 +105,35 @@ export async function compressDocumentImage(file: File, options: CompressionOpti
 
     // Convert canvas to Blob with high-quality JPEG
     const mimeType = "image/jpeg";
-    const blob = await new Promise<Blob | null>((resolve) => {
+    let blob = await new Promise<Blob | null>((resolve) => {
       canvas.toBlob((b) => resolve(b), mimeType, quality);
     });
 
     if (!blob) {
       return file;
+    }
+
+    // Safety pass: ensure compressed image stays safely under production proxy body limits (~4.5 MB)
+    const maxProxySafeBytes = 3.8 * 1024 * 1024;
+    if (blob.size > maxProxySafeBytes) {
+      const scale = Math.min(1, 1800 / Math.max(targetWidth, targetHeight));
+      const fallbackCanvas = document.createElement("canvas");
+      fallbackCanvas.width = Math.max(1, Math.round(targetWidth * scale));
+      fallbackCanvas.height = Math.max(1, Math.round(targetHeight * scale));
+      const fallbackCtx = fallbackCanvas.getContext("2d");
+      if (fallbackCtx) {
+        fallbackCtx.imageSmoothingEnabled = true;
+        fallbackCtx.imageSmoothingQuality = "high";
+        fallbackCtx.fillStyle = "#FFFFFF";
+        fallbackCtx.fillRect(0, 0, fallbackCanvas.width, fallbackCanvas.height);
+        fallbackCtx.drawImage(canvas, 0, 0, fallbackCanvas.width, fallbackCanvas.height);
+        const smallerBlob = await new Promise<Blob | null>((resolve) => {
+          fallbackCanvas.toBlob((b) => resolve(b), mimeType, Math.min(quality, 0.75));
+        });
+        if (smallerBlob && smallerBlob.size < blob.size) {
+          blob = smallerBlob;
+        }
+      }
     }
 
     // If compressed output is somehow larger than original, keep original

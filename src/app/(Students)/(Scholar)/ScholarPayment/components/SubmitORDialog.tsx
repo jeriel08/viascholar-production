@@ -127,7 +127,8 @@ export function SubmitORDialog({ disbursement, open, onClose, onSuccess }: Submi
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const inputEl = e.currentTarget;
+    const file = inputEl.files?.[0];
     if (!file) return;
 
     try {
@@ -186,6 +187,7 @@ export function SubmitORDialog({ disbursement, open, onClose, onSuccess }: Submi
       toast.error(err instanceof Error ? err.message : "Failed to upload and scan receipt.");
     } finally {
       setUploading(false);
+      inputEl.value = "";
     }
   };
 

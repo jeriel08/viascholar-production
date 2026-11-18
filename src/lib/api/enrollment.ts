@@ -260,6 +260,11 @@ async function uploadEnrollmentDocument(
     body: formData,
   });
   if (!res.ok) {
+    if (res.status === 413) {
+      throw new Error(
+        "The uploaded file is too large for the server. Please upload a file under 4 MB (or compress the PDF/image) and try again.",
+      );
+    }
     const err = await res.json().catch(() => ({}));
     const rawMsg = Array.isArray(err?.message) ? err.message.join(". ") : err?.message;
     const isOpaqueServerError = typeof rawMsg === "string" && /^internal\s+server\s+error$/i.test(rawMsg.trim());

@@ -1,4 +1,5 @@
 import { apiGet, apiPost } from "../api";
+import { compressDocumentImage } from "../image-compression";
 
 const D = "/api/proxy/disbursements";
 
@@ -199,9 +200,19 @@ export interface UploadReceiptResponse {
   extracted_data?: ExtractedOfficialReceiptData | null;
 }
 
+const MAX_RECEIPT_FILE_SIZE_BYTES = 15 * 1024 * 1024;
+
 export async function uploadOfficialReceiptFile(file: File): Promise<UploadReceiptResponse> {
+  if (!file || file.size === 0) {
+    throw new Error("The selected receipt file is empty. Please upload a valid image or PDF.");
+  }
+  if (file.size > MAX_RECEIPT_FILE_SIZE_BYTES) {
+    throw new Error("File size must not exceed 15 MB.");
+  }
+
+  const preparedFile = await compressDocumentImage(file);
   const formData = new FormData();
-  formData.append("files", file);
+  formData.append("files", preparedFile);
   return apiPost<UploadReceiptResponse>(`${D}/scholar/upload-receipt`, formData);
 }
 
