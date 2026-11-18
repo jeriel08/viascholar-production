@@ -3,7 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { TRACKS } from "@/app/(Authentication)/components/data";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Combobox,
   ComboboxContent,
@@ -14,9 +20,25 @@ import {
 } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { type AcademicProgram, listAcademicPrograms, listSchools, type School } from "@/lib/api/settings";
-import { type ApplicationFormValues, YEAR_LEVEL_OPTIONS } from "@/lib/validation";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  type AcademicProgram,
+  getStaffContacts,
+  listAcademicPrograms,
+  listSchools,
+  type School,
+  type StaffContacts,
+} from "@/lib/api/settings";
+import {
+  type ApplicationFormValues,
+  YEAR_LEVEL_OPTIONS,
+} from "@/lib/validation";
 import { parseApplicationForm } from "./wizard-helpers";
 
 interface ApplicationStepProps {
@@ -44,7 +66,9 @@ function stripSchoolParentheses(name?: string): string {
     .trim();
 }
 
-function normalizePrefill(prefill: Record<string, string>): Record<string, string> {
+function normalizePrefill(
+  prefill: Record<string, string>,
+): Record<string, string> {
   const merged = { ...EMPTY_VALUES, ...prefill };
   if (merged.school_name) {
     merged.school_name = stripSchoolParentheses(merged.school_name);
@@ -71,12 +95,19 @@ function Field({
 }) {
   return (
     <div className="flex flex-col">
-      <Label htmlFor={id} className="mb-2 block text-sm! font-semibold text-navy">
+      <Label
+        htmlFor={id}
+        className="mb-2 block text-sm! font-semibold text-navy"
+      >
         {label} {required && <span className="text-amber">*</span>}
       </Label>
       {children}
-      {hint && !error && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
-      {error && <p className="mt-1.5 text-xs font-medium text-destructive">{error}</p>}
+      {hint && !error && (
+        <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>
+      )}
+      {error && (
+        <p className="mt-1.5 text-xs font-medium text-destructive">{error}</p>
+      )}
     </div>
   );
 }
@@ -87,7 +118,9 @@ export function ApplicationStep({
   hasConfirmedDoc = false,
   onSubmit,
 }: ApplicationStepProps) {
-  const [values, setValues] = useState<Record<string, string>>(() => normalizePrefill(prefill));
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    normalizePrefill(prefill),
+  );
   const [pristine, setPristine] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState("");
@@ -95,19 +128,26 @@ export function ApplicationStep({
 
   const [programs, setPrograms] = useState<AcademicProgram[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
+  const [staffContacts, setStaffContacts] = useState<StaffContacts>({
+    grantor_email: "grantor@viascholar.com",
+    coordinator_email: "coordinator@viascholar.com",
+  });
   const [loadingOptions, setLoadingOptions] = useState(true);
-  const [isCustomProgram, setIsCustomProgram] = useState(false);
-  const [isCustomSchool, setIsCustomSchool] = useState(false);
-  const [programQuery, setProgramQuery] = useState("");
-  const [schoolQuery, setSchoolQuery] = useState("");
 
   useEffect(() => {
     let active = true;
-    Promise.all([listAcademicPrograms(true), listSchools(true)])
-      .then(([progs, schs]) => {
+    Promise.allSettled([
+      listAcademicPrograms(true),
+      listSchools(true),
+      getStaffContacts(),
+    ])
+      .then(([progsRes, schsRes, contactsRes]) => {
         if (!active) return;
-        setPrograms(progs);
-        setSchools(schs);
+        if (progsRes.status === "fulfilled") setPrograms(progsRes.value);
+        if (schsRes.status === "fulfilled") setSchools(schsRes.value);
+        if (contactsRes.status === "fulfilled" && contactsRes.value) {
+          setStaffContacts(contactsRes.value);
+        }
         setLoadingOptions(false);
       })
       .catch((err) => {
@@ -119,41 +159,32 @@ export function ApplicationStep({
     };
   }, []);
 
-  // When programs load or prefill changes, detect if current course_of_study / school_name is custom
-  const courseOfStudy = values.course_of_study;
+  // Auto-fill school address when a listed school is loaded or prefilled
   const schoolName = values.school_name;
   const schoolAddress = values.school_address;
 
   useEffect(() => {
     if (loadingOptions) return;
-    if (courseOfStudy) {
-      const match = programs.some(
-        (p) =>
-          p.program_name.toLowerCase() === courseOfStudy.toLowerCase() ||
-          p.program_code.toLowerCase() === courseOfStudy.toLowerCase(),
-      );
-      if (!match) {
-        setIsCustomProgram(true);
-      }
-    }
     if (schoolName) {
       const normalizedSchoolName = stripSchoolParentheses(schoolName);
       const match = schools.find(
-        (s) => stripSchoolParentheses(s.school_name).toLowerCase() === normalizedSchoolName.toLowerCase(),
+        (s) =>
+          stripSchoolParentheses(s.school_name).toLowerCase() ===
+          normalizedSchoolName.toLowerCase(),
       );
-      if (!match) {
-        setIsCustomSchool(true);
-      } else if (match.address && !schoolAddress?.trim()) {
+      if (match?.address && !schoolAddress?.trim()) {
         setValues((prev) => ({ ...prev, school_address: match.address ?? "" }));
       }
     }
-  }, [loadingOptions, programs, schools, courseOfStudy, schoolName, schoolAddress]);
+  }, [loadingOptions, schools, schoolName, schoolAddress]);
 
   // Higher-education schools only (excluding DepEd high-school options)
   const collegeSchools = useMemo(() => {
     return schools.filter(
       (s) =>
-        s.is_active && !/deped|high\s*school|senior\s*high/i.test(s.school_name) && !/deped/i.test(s.school_code || ""),
+        s.is_active &&
+        !/deped|high\s*school|senior\s*high/i.test(s.school_name) &&
+        !/deped/i.test(s.school_code || ""),
     );
   }, [schools]);
 
@@ -166,7 +197,7 @@ export function ApplicationStep({
   }
 
   const schoolOptions = useMemo<ComboboxOption[]>(() => {
-    const list: ComboboxOption[] = collegeSchools.map((s) => {
+    return collegeSchools.map((s) => {
       const cleanName = stripSchoolParentheses(s.school_name);
       return {
         label: s.school_code ? `${cleanName} (${s.school_code})` : cleanName,
@@ -175,64 +206,43 @@ export function ApplicationStep({
         address: s.address ?? undefined,
       };
     });
-    list.push({
-      label: "Other / Not listed (specify)",
-      value: "OTHER",
-    });
-    return list;
   }, [collegeSchools]);
 
   const programOptions = useMemo<ComboboxOption[]>(() => {
-    const list: ComboboxOption[] = programs
+    return programs
       .filter((p) => p.is_active)
       .map((p) => ({
-        label: p.program_code ? `${p.program_name} (${p.program_code})` : p.program_name,
+        label: p.program_code
+          ? `${p.program_name} (${p.program_code})`
+          : p.program_name,
         value: p.program_name,
         code: p.program_code ?? undefined,
         category: p.category || "College Programs",
       }));
-    list.push({
-      label: "Other / Not listed (specify)",
-      value: "OTHER",
-    });
-    return list;
   }, [programs]);
 
   const selectedProgramOption = useMemo<ComboboxOption | null>(() => {
-    if (isCustomProgram) {
-      return {
-        label: values.course_of_study.trim()
-          ? `Other: ${values.course_of_study.trim()}`
-          : "Other / Not listed (specify)",
-        value: "OTHER",
-      };
-    }
     if (!values.course_of_study) return null;
-    const found = programOptions.find(
-      (p) =>
-        p.value.toLowerCase() === values.course_of_study.toLowerCase() ||
-        (p.code && p.code.toLowerCase() === values.course_of_study.toLowerCase()),
+    return (
+      programOptions.find(
+        (p) =>
+          p.value.toLowerCase() === values.course_of_study.toLowerCase() ||
+          (p.code &&
+            p.code.toLowerCase() === values.course_of_study.toLowerCase()),
+      ) ?? null
     );
-    if (found) return found;
-    return { label: values.course_of_study, value: values.course_of_study };
-  }, [isCustomProgram, values.course_of_study, programOptions]);
+  }, [values.course_of_study, programOptions]);
 
   const selectedSchoolOption = useMemo<ComboboxOption | null>(() => {
-    if (isCustomSchool) {
-      return {
-        label: values.school_name.trim() ? `Other: ${values.school_name.trim()}` : "Other / Not listed (specify)",
-        value: "OTHER",
-      };
-    }
     if (!values.school_name) return null;
-    const found = schoolOptions.find(
-      (s) =>
-        s.value.toLowerCase() === values.school_name.toLowerCase() ||
-        (s.code && s.code.toLowerCase() === values.school_name.toLowerCase()),
+    return (
+      schoolOptions.find(
+        (s) =>
+          s.value.toLowerCase() === values.school_name.toLowerCase() ||
+          (s.code && s.code.toLowerCase() === values.school_name.toLowerCase()),
+      ) ?? null
     );
-    if (found) return found;
-    return { label: values.school_name, value: values.school_name };
-  }, [isCustomSchool, values.school_name, schoolOptions]);
+  }, [values.school_name, schoolOptions]);
 
   // Pick up profile data once it arrives, without clobbering user edits.
   useEffect(() => {
@@ -255,7 +265,9 @@ export function ApplicationStep({
     set("student_number", digits);
   };
 
-  const handleStudentNumberKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleStudentNumberKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+  ) => {
     if (
       e.key === "Backspace" ||
       e.key === "Delete" ||
@@ -266,7 +278,8 @@ export function ApplicationStep({
       e.key === "ArrowRight" ||
       e.key === "ArrowUp" ||
       e.key === "ArrowDown" ||
-      (e.ctrlKey && (e.key === "a" || e.key === "c" || e.key === "v" || e.key === "x"))
+      (e.ctrlKey &&
+        (e.key === "a" || e.key === "c" || e.key === "v" || e.key === "x"))
     ) {
       return;
     }
@@ -281,7 +294,9 @@ export function ApplicationStep({
     set("relative_employee", clean);
   };
 
-  const handleRelativeEmployeeKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleRelativeEmployeeKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+  ) => {
     // Allow modifier keys, control shortcuts, and multi-char navigation keys
     if (e.key.length > 1 || e.ctrlKey || e.metaKey || e.altKey) {
       return;
@@ -295,14 +310,24 @@ export function ApplicationStep({
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const { data, fieldErrors: errors } = parseApplicationForm(values);
+    if (!loadingOptions) {
+      if (values.course_of_study && !selectedProgramOption) {
+        errors.course_of_study =
+          "Please select a program from the listed options.";
+      }
+      if (values.school_name && !selectedSchoolOption) {
+        errors.school_name = "Please select a school from the listed options.";
+      }
+    }
     setFieldErrors(errors);
-    if (!data) return;
+    if (!data || Object.keys(errors).length > 0) return;
     setSubmitting(true);
     setServerError("");
     try {
       await onSubmit(data);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to submit application.";
+      const msg =
+        err instanceof Error ? err.message : "Failed to submit application.";
       if (
         msg.toLowerCase().includes("relative employee") ||
         msg.toLowerCase().includes("relative") ||
@@ -319,15 +344,26 @@ export function ApplicationStep({
   return (
     <Card className="rounded-[18px]! border-border bg-white shadow-xs">
       <CardHeader className="px-5 pt-5 pb-3 sm:px-8 sm:pt-7 sm:pb-4">
-        <CardTitle className="text-lg! font-bold text-navy">Applicant Details</CardTitle>
+        <CardTitle className="text-lg! font-bold text-navy">
+          Applicant Details
+        </CardTitle>
         <CardDescription className="text-sm!">
-          Provide your scholarship track, school information, and affiliation details.
+          Provide your scholarship track, school information, and affiliation
+          details.
         </CardDescription>
       </CardHeader>
       <CardContent className="px-5 pb-5 sm:px-8 sm:pb-8">
         <form onSubmit={handleSubmit} className="flex flex-col gap-5 sm:gap-6">
-          <Field id="app-track" label="Scholarship track" required error={fieldErrors.scholarship_track}>
-            <Select value={values.scholarship_track} onValueChange={(v) => set("scholarship_track", v)}>
+          <Field
+            id="app-track"
+            label="Scholarship track"
+            required
+            error={fieldErrors.scholarship_track}
+          >
+            <Select
+              value={values.scholarship_track}
+              onValueChange={(v) => set("scholarship_track", v)}
+            >
               <SelectTrigger
                 id="app-track"
                 size="lg"
@@ -365,8 +401,16 @@ export function ApplicationStep({
                 className={FIELD_INPUT}
               />
             </Field>
-            <Field id="app-year-level" label="Current year level" required error={fieldErrors.current_year_level}>
-              <Select value={values.current_year_level} onValueChange={(v) => set("current_year_level", v)}>
+            <Field
+              id="app-year-level"
+              label="Current year level"
+              required
+              error={fieldErrors.current_year_level}
+            >
+              <Select
+                value={values.current_year_level}
+                onValueChange={(v) => set("current_year_level", v)}
+              >
                 <SelectTrigger
                   id="app-year-level"
                   size="lg"
@@ -377,7 +421,11 @@ export function ApplicationStep({
                 </SelectTrigger>
                 <SelectContent>
                   {YEAR_LEVEL_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value} className="text-sm!">
+                    <SelectItem
+                      key={opt.value}
+                      value={opt.value}
+                      className="text-sm!"
+                    >
                       {opt.label}
                     </SelectItem>
                   ))}
@@ -386,257 +434,195 @@ export function ApplicationStep({
             </Field>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 items-start">
-            <Field id="app-course" label="Program" required error={fieldErrors.course_of_study}>
-              <Combobox<ComboboxOption>
-                items={programOptions}
-                value={selectedProgramOption}
-                onValueChange={(selected) => {
-                  if (!selected) {
-                    setIsCustomProgram(false);
-                    set("course_of_study", "");
-                    setProgramQuery("");
-                    return;
-                  }
-                  if (selected.value === "OTHER") {
-                    setIsCustomProgram(true);
-                    const customVal = programQuery.trim();
-                    set("course_of_study", customVal);
-                  } else {
-                    setIsCustomProgram(false);
-                    set("course_of_study", selected.value);
-                  }
-                }}
-                onInputValueChange={(q) => setProgramQuery(q)}
-                filter={(item, query) => {
-                  if (item.value === "OTHER") return true;
-                  const q = query.trim().toLowerCase();
-                  if (!q) return true;
-                  const text = `${item.label} ${item.code ?? ""} ${item.value}`.toLowerCase();
-                  return text.includes(q);
-                }}
-                itemToStringValue={(item) => item?.label ?? ""}
-                isItemEqualToValue={(a, b) => a?.value === b?.value}
-                disabled={loadingOptions}
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 items-start">
+              <Field
+                id="app-course"
+                label="Program"
+                required
+                error={fieldErrors.course_of_study}
               >
-                <ComboboxInput
-                  id="app-course"
-                  placeholder={loadingOptions ? "Loading programs..." : "Type or search your program..."}
-                  className={`w-full ${FIELD_INPUT} rounded-md border border-input`}
-                  showClear
-                />
-                <ComboboxContent className="bg-white border border-border shadow-lg z-50">
-                  <ComboboxEmpty className="p-3 text-center">
-                    <p className="text-xs text-muted-foreground mb-2">No matching accredited programs found.</p>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setIsCustomProgram(true);
-                        set("course_of_study", programQuery.trim());
-                      }}
-                      className="w-full py-1.5 px-3 rounded-md bg-amber-50 hover:bg-amber-100/80 border border-amber-200 text-amber-800 text-xs font-semibold text-center transition-colors cursor-pointer"
-                    >
-                      + Other / Not Listed (Specify)
-                    </button>
-                  </ComboboxEmpty>
-                  <ComboboxList className="max-h-60 overflow-y-auto p-1">
-                    {(item: ComboboxOption) => (
-                      <ComboboxItem
-                        key={item.value}
-                        value={item}
-                        className="py-2 px-2.5 cursor-pointer rounded-md hover:bg-slate-50 transition-colors"
-                      >
-                        <div className="flex flex-col text-left min-w-0 pr-4">
-                          <span
-                            className={`text-sm ${
-                              item.value === "OTHER" ? "font-semibold text-amber-700" : "font-medium text-foreground"
-                            }`}
-                          >
-                            {item.value === "OTHER" && programQuery.trim()
-                              ? `Use "${programQuery.trim()}" (Other / Not listed)`
-                              : item.label}
-                          </span>
-                          {item.value === "OTHER" && (
-                            <span className="text-[11px] text-amber-600/80">
-                              Click to specify a custom academic program
-                            </span>
-                          )}
-                          {item.category && item.value !== "OTHER" && (
-                            <span className="text-[11px] text-muted-foreground">{item.category}</span>
-                          )}
-                        </div>
-                      </ComboboxItem>
-                    )}
-                  </ComboboxList>
-                </ComboboxContent>
-              </Combobox>
-              {isCustomProgram && (
-                <div className="mt-2">
-                  <Input
-                    id="app-custom-course"
-                    placeholder="Type your program (e.g. BS Marine Biology)"
-                    value={values.course_of_study}
-                    onChange={(e) => set("course_of_study", e.target.value)}
-                    className={FIELD_INPUT}
-                    autoFocus
+                <Combobox<ComboboxOption>
+                  items={programOptions}
+                  value={selectedProgramOption}
+                  onValueChange={(selected) => {
+                    if (!selected) {
+                      set("course_of_study", "");
+                      return;
+                    }
+                    set("course_of_study", selected.value);
+                  }}
+                  filter={(item, query) => {
+                    const q = query.trim().toLowerCase();
+                    if (!q) return true;
+                    const text =
+                      `${item.label} ${item.code ?? ""} ${item.value}`.toLowerCase();
+                    return text.includes(q);
+                  }}
+                  itemToStringValue={(item) => item?.label ?? ""}
+                  isItemEqualToValue={(a, b) => a?.value === b?.value}
+                  disabled={loadingOptions}
+                >
+                  <ComboboxInput
+                    id="app-course"
+                    placeholder={
+                      loadingOptions
+                        ? "Loading programs..."
+                        : "Type or search your program..."
+                    }
+                    className={`w-full ${FIELD_INPUT} rounded-md border border-input`}
+                    showClear
                   />
-                </div>
-              )}
-            </Field>
+                  <ComboboxContent className="bg-white border border-border shadow-lg z-50">
+                    <ComboboxEmpty className="p-3 text-center">
+                      <p className="text-xs text-muted-foreground">
+                        No matching accredited programs found.
+                      </p>
+                    </ComboboxEmpty>
+                    <ComboboxList className="max-h-60 overflow-y-auto p-1">
+                      {(item: ComboboxOption) => (
+                        <ComboboxItem
+                          key={item.value}
+                          value={item}
+                          className="py-2 px-2.5 cursor-pointer rounded-md hover:bg-slate-50 transition-colors"
+                        >
+                          <div className="flex flex-col text-left min-w-0 pr-4">
+                            <span className="text-sm font-medium text-foreground">
+                              {item.label}
+                            </span>
+                            {item.category && (
+                              <span className="text-[11px] text-muted-foreground">
+                                {item.category}
+                              </span>
+                            )}
+                          </div>
+                        </ComboboxItem>
+                      )}
+                    </ComboboxList>
+                  </ComboboxContent>
+                </Combobox>
+              </Field>
 
-            <Field
-              id="app-school-name"
-              label="School name"
-              required
-              hint="Do not include the school abbreviation or parentheses in the school name."
-              error={fieldErrors.school_name}
-            >
-              <Combobox<ComboboxOption>
-                items={schoolOptions}
-                value={selectedSchoolOption}
-                onValueChange={(selected) => {
-                  if (!selected) {
-                    setIsCustomSchool(false);
-                    set("school_name", "");
-                    set("school_address", "");
-                    setSchoolQuery("");
-                    return;
-                  }
-                  if (selected.value === "OTHER") {
-                    setIsCustomSchool(true);
-                    const customVal = schoolQuery.replace(/[()]/g, "").trim();
-                    set("school_name", customVal);
-                    set("school_address", "");
-                  } else {
-                    setIsCustomSchool(false);
+              <Field
+                id="app-school-name"
+                label="School name"
+                required
+                error={fieldErrors.school_name}
+              >
+                <Combobox<ComboboxOption>
+                  items={schoolOptions}
+                  value={selectedSchoolOption}
+                  onValueChange={(selected) => {
+                    if (!selected) {
+                      set("school_name", "");
+                      set("school_address", "");
+                      return;
+                    }
                     set("school_name", selected.value);
                     const chosenSchool = schools.find(
-                      (s) => stripSchoolParentheses(s.school_name).toLowerCase() === selected.value.toLowerCase(),
+                      (s) =>
+                        stripSchoolParentheses(s.school_name).toLowerCase() ===
+                        selected.value.toLowerCase(),
                     );
-                    if (chosenSchool?.address) {
-                      set("school_address", chosenSchool.address);
-                    }
-                  }
-                }}
-                onInputValueChange={(q) => setSchoolQuery(q.replace(/[()]/g, ""))}
-                filter={(item, query) => {
-                  if (item.value === "OTHER") return true;
-                  const q = query.trim().toLowerCase();
-                  if (!q) return true;
-                  const text = `${item.label} ${item.code ?? ""} ${item.value}`.toLowerCase();
-                  return text.includes(q);
-                }}
-                itemToStringValue={(item) => item?.label ?? ""}
-                isItemEqualToValue={(a, b) => a?.value === b?.value}
-                disabled={loadingOptions}
-              >
-                <ComboboxInput
-                  id="app-school-name"
-                  placeholder={
-                    loadingOptions
-                      ? "Loading schools..."
-                      : "Type or search school name or acronym (e.g. USEP, UM, ADDU)..."
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === "(" || e.key === ")") {
-                      e.preventDefault();
-                    }
+                    set(
+                      "school_address",
+                      chosenSchool?.address?.trim() ||
+                        "Partner Institution Campus",
+                    );
                   }}
-                  className={`w-full ${FIELD_INPUT} rounded-md border border-input`}
-                  showClear
-                />
-                <ComboboxContent className="bg-white border border-border shadow-lg z-50">
-                  <ComboboxEmpty className="p-3 text-center">
-                    <p className="text-xs text-muted-foreground mb-2">No matching accredited schools found.</p>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setIsCustomSchool(true);
-                        set("school_name", schoolQuery.replace(/[()]/g, "").trim());
-                        set("school_address", "");
-                      }}
-                      className="w-full py-1.5 px-3 rounded-md bg-amber-50 hover:bg-amber-100/80 border border-amber-200 text-amber-800 text-xs font-semibold text-center transition-colors cursor-pointer"
-                    >
-                      + Other / Not Listed (Specify)
-                    </button>
-                  </ComboboxEmpty>
-                  <ComboboxList className="max-h-60 overflow-y-auto p-1">
-                    {(item: ComboboxOption) => (
-                      <ComboboxItem
-                        key={item.value}
-                        value={item}
-                        className="py-2 px-2.5 cursor-pointer rounded-md hover:bg-slate-50 transition-colors"
-                      >
-                        <div className="flex flex-col text-left min-w-0 pr-4">
-                          <span
-                            className={`text-sm ${
-                              item.value === "OTHER" ? "font-semibold text-amber-700" : "font-medium text-foreground"
-                            }`}
-                          >
-                            {item.value === "OTHER" && schoolQuery.trim()
-                              ? `Use "${schoolQuery.trim()}" (Other / Not listed)`
-                              : item.label}
-                          </span>
-                          {item.value === "OTHER" && (
-                            <span className="text-[11px] text-amber-600/80">
-                              Click to specify a custom college or university
-                            </span>
-                          )}
-                          {item.address && item.value !== "OTHER" && (
-                            <span className="text-[11px] text-muted-foreground truncate">{item.address}</span>
-                          )}
-                        </div>
-                      </ComboboxItem>
-                    )}
-                  </ComboboxList>
-                </ComboboxContent>
-              </Combobox>
-              {isCustomSchool && (
-                <div className="mt-2">
-                  <Input
-                    id="app-custom-school"
-                    placeholder="Type your school name (e.g. St. Mary's College)"
-                    value={values.school_name}
-                    onChange={(e) => set("school_name", e.target.value.replace(/[()]/g, ""))}
+                  filter={(item, query) => {
+                    const q = query.trim().toLowerCase();
+                    if (!q) return true;
+                    const text =
+                      `${item.label} ${item.code ?? ""} ${item.value}`.toLowerCase();
+                    return text.includes(q);
+                  }}
+                  itemToStringValue={(item) => item?.label ?? ""}
+                  isItemEqualToValue={(a, b) => a?.value === b?.value}
+                  disabled={loadingOptions}
+                >
+                  <ComboboxInput
+                    id="app-school-name"
+                    placeholder={
+                      loadingOptions
+                        ? "Loading schools..."
+                        : "Type or search school name or acronym (e.g. USEP, UM, ADDU)..."
+                    }
                     onKeyDown={(e) => {
                       if (e.key === "(" || e.key === ")") {
                         e.preventDefault();
                       }
                     }}
-                    className={FIELD_INPUT}
-                    autoFocus
+                    className={`w-full ${FIELD_INPUT} rounded-md border border-input`}
+                    showClear
                   />
-                </div>
-              )}
-              {!isCustomSchool && values.school_address && (
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  <span className="font-semibold text-navy/70">Campus:</span> {values.school_address}
-                </p>
-              )}
-            </Field>
+                  <ComboboxContent className="bg-white border border-border shadow-lg z-50">
+                    <ComboboxEmpty className="p-3 text-center">
+                      <p className="text-xs text-muted-foreground">
+                        No matching accredited schools found.
+                      </p>
+                    </ComboboxEmpty>
+                    <ComboboxList className="max-h-60 overflow-y-auto p-1">
+                      {(item: ComboboxOption) => (
+                        <ComboboxItem
+                          key={item.value}
+                          value={item}
+                          className="py-2 px-2.5 cursor-pointer rounded-md hover:bg-slate-50 transition-colors"
+                        >
+                          <div className="flex flex-col text-left min-w-0 pr-4">
+                            <span className="text-sm font-medium text-foreground">
+                              {item.label}
+                            </span>
+                            {item.address && (
+                              <span className="text-[11px] text-muted-foreground truncate">
+                                {item.address}
+                              </span>
+                            )}
+                          </div>
+                        </ComboboxItem>
+                      )}
+                    </ComboboxList>
+                  </ComboboxContent>
+                </Combobox>
+                {values.school_address &&
+                  values.school_address !== "Partner Institution Campus" &&
+                  selectedSchoolOption && (
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      <span className="font-semibold text-navy/70">
+                        Campus:
+                      </span>{" "}
+                      {values.school_address}
+                    </p>
+                  )}
+              </Field>
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              School or program not listed?{" "}
+              <a
+                href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+                  staffContacts.grantor_email,
+                )}&cc=${encodeURIComponent(staffContacts.coordinator_email)}&su=${encodeURIComponent(
+                  "[ViaScholar] Request to Add School or Academic Program",
+                )}&body=${encodeURIComponent(
+                  "Hello ViaScholar Team,\n\nI would like to request adding my school and/or academic program to the application options:\n\n- School Name: \n- Campus Address: \n- Program Name: \n\nThank you!",
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-navy underline underline-offset-2 hover:text-navy/80"
+              >
+                Email the Grantor (CC: Coordinator) via Gmail
+              </a>
+              .
+            </p>
           </div>
 
-          {isCustomSchool && (
-            <Field
-              id="app-school-address"
-              label="School address"
-              required
-              hint="Provide the campus or branch location for this unlisted school."
-              error={fieldErrors.school_address}
-            >
-              <Input
-                id="app-school-address"
-                placeholder="Street, barangay, city"
-                value={values.school_address}
-                onChange={(e) => set("school_address", e.target.value)}
-                className={FIELD_INPUT}
-              />
-            </Field>
-          )}
-
-          <Field id="app-student-address" label="Home address" required error={fieldErrors.student_address}>
+          <Field
+            id="app-student-address"
+            label="Home address"
+            required
+            error={fieldErrors.student_address}
+          >
             <Input
               id="app-student-address"
               placeholder="Street, barangay, city"
@@ -669,7 +655,11 @@ export function ApplicationStep({
           )}
 
           <div className="flex justify-end pt-4 sm:pt-5 border-t border-border/60 mt-1">
-            <Button type="submit" className="h-11 px-6 text-sm! font-semibold shadow-xs" disabled={submitting}>
+            <Button
+              type="submit"
+              className="h-11 px-6 text-sm! font-semibold shadow-xs"
+              disabled={submitting}
+            >
               {submitting
                 ? hasConfirmedDoc
                   ? "Saving changes..."

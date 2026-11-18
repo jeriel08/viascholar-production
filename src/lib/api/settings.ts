@@ -199,3 +199,12 @@ export async function updateSchool(id: number, data: Partial<SchoolInput>): Prom
 export async function deleteSchool(id: number): Promise<{ message: string; school?: School }> {
   return apiDelete<{ message: string; school?: School }>(`${B}/schools-list/${id}`);
 }
+
+export interface StaffContacts {
+  grantor_email: string;
+  coordinator_email: string;
+}
+
+export async function getStaffContacts(): Promise<StaffContacts> {
+  return apiGet<StaffContacts>(`${B}/staff-contacts`);
+}
