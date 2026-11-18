@@ -22,6 +22,7 @@ import { GradingSystemCard } from "./components/GradingSystemCard";
 import { PreviewProspectusDialog } from "./components/PreviewProspectusDialog";
 import { ProspectusChecklistTable } from "./components/ProspectusChecklistTable";
 import { ProspectusHeader } from "./components/ProspectusHeader";
+import { ProspectusHistoryDrawer } from "./components/ProspectusHistoryDrawer";
 import { RequestAcademicChangeDrawer } from "./components/RequestAcademicChangeDrawer";
 import { SchoolSelectionModal } from "./components/SchoolSelectionModal";
 import { ShiftProspectusUploadCard } from "./components/ShiftProspectusUploadCard";
@@ -40,6 +41,7 @@ export default function ScholarProspectusPage() {
   const [openSchoolModal, setOpenSchoolModal] = useState(false);
   const [openProspectusModal, setOpenProspectusModal] = useState(false);
   const [openPreviewModal, setOpenPreviewModal] = useState(false);
+  const [openHistoryDrawer, setOpenHistoryDrawer] = useState(false);
   const [openShiftDrawer, setOpenShiftDrawer] = useState(false);
 
   const fetchBaseline = useCallback(async () => {
@@ -212,6 +214,7 @@ export default function ScholarProspectusPage() {
               canRequestAcademicChange={Boolean(changeEligibility?.allowed)}
               onUploadProspectus={() => setOpenProspectusModal(true)}
               onPreviewProspectus={() => setOpenPreviewModal(true)}
+              onOpenHistory={() => setOpenHistoryDrawer(true)}
               onSubmitForReview={handleSubmitForReview}
               onRequestAcademicChange={() => setOpenShiftDrawer(true)}
               submittingReview={submittingReview}
@@ -328,6 +331,8 @@ export default function ScholarProspectusPage() {
         currentSchool={data?.school_grading_system?.school_name}
         onSubmitted={handleBaselineRefresh}
       />
+
+      <ProspectusHistoryDrawer open={openHistoryDrawer} onOpenChange={setOpenHistoryDrawer} />
     </div>
   );
 }

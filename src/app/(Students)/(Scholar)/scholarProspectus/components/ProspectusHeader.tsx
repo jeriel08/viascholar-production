@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, CheckCircle2, Clock, Eye, FileUp, Lock, Send } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, Clock, Eye, FileUp, History, Lock, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,6 +15,7 @@ interface ProspectusHeaderProps {
   canRequestAcademicChange?: boolean;
   onUploadProspectus: () => void;
   onPreviewProspectus: () => void;
+  onOpenHistory: () => void;
   onSubmitForReview: () => void;
   onRequestAcademicChange: () => void;
   submittingReview: boolean;
@@ -30,6 +31,7 @@ export function ProspectusHeader({
   canRequestAcademicChange = false,
   onUploadProspectus,
   onPreviewProspectus,
+  onOpenHistory,
   onSubmitForReview,
   onRequestAcademicChange,
   submittingReview,
@@ -96,6 +98,18 @@ export function ProspectusHeader({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            onClick={onOpenHistory}
+            title="Prospectus & Program History"
+            aria-label="Prospectus & Program History"
+            className="size-8 rounded-lg border-line text-navy hover:bg-tint"
+          >
+            <History className="size-4 text-navy" />
+          </Button>
+
           {canRequestAcademicChange && (
             <Button
               type="button"

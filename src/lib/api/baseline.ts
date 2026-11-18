@@ -638,3 +638,72 @@ export async function reviewAcademicChangeRequest(
     ...(decisionNotes?.trim() ? { decision_notes: decisionNotes.trim() } : {}),
   });
 }
+
+// ==========================================
+// PROSPECTUS & PROGRAM HISTORY
+// ==========================================
+
+export interface ProspectusHistorySubject {
+  subject_code: string;
+  descriptive_title: string;
+  units: number;
+  year_level: number;
+  semester: string;
+  status: string;
+  grade?: number | null;
+  credited_term?: string | null;
+  remarks?: string | null;
+  prerequisites?: string[] | null;
+}
+
+export interface ProspectusHistoryEntry {
+  history_id: number;
+  source: "ARCHIVED_SNAPSHOT" | "RECONSTRUCTED_PRE_SHIFT";
+  course_code?: string | null;
+  course_name: string;
+  school_name?: string | null;
+  curriculum_year: string;
+  total_units: number;
+  credited_units: number;
+  status: string;
+  archive_reason: string;
+  is_frozen: boolean;
+  frozen_at?: string | null;
+  archived_at: string;
+  academic_change_request?: {
+    request_id: number;
+    change_type: string;
+    requested_course_of_study?: string | null;
+    requested_school_name?: string | null;
+    effective_academic_year?: string | null;
+    effective_semester?: string | null;
+    reviewed_at?: string | null;
+  } | null;
+  document?: {
+    document_id: number;
+    file_name?: string | null;
+    file_url: string;
+    file_type: string;
+    uploaded_at: string;
+  } | null;
+  subjects: ProspectusHistorySubject[];
+}
+
+export interface ProspectusHistoryResponse {
+  current_program: {
+    course_of_study?: string | null;
+    school_name?: string | null;
+    academic_baseline_status: string;
+  };
+  history: ProspectusHistoryEntry[];
+}
+
+export async function getMyProspectusHistory(): Promise<ProspectusHistoryResponse> {
+  return apiGet<ProspectusHistoryResponse>(`${B}/prospectus/history`);
+}
+
+export async function getCoordinatorScholarProspectusHistory(
+  scholarProfileId: number,
+): Promise<ProspectusHistoryResponse> {
+  return apiGet<ProspectusHistoryResponse>(`${B}/coordinator/scholars/${scholarProfileId}/prospectus-history`);
+}
