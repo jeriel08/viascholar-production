@@ -1,12 +1,13 @@
 "use client";
 
-import { Loader2, Mail, ShieldCheck, Smartphone } from "lucide-react";
+import { CheckCircle2, Loader2, Mail, ShieldCheck, Smartphone } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { type MfaChallengeResponse, sendMfaChallenge, type TwoFactorMethod, type User } from "@/lib/api/auth";
 import { CheckboxField } from "./CheckboxField";
-import { InputField } from "./InputField";
 
 interface MfaVerificationStepProps {
   challenge: MfaChallengeResponse;
@@ -46,8 +47,11 @@ export function MfaVerificationStep({ challenge, purpose, onSuccess, onCancel }:
     }
   };
 
+  const resolvedPurpose = challenge.mfaPurpose ?? purpose;
+  const isAccountVerification = resolvedPurpose === "REGISTER" || Boolean(challenge.accountVerificationRequired);
+
   const handleSwitchMethod = async (method: "EMAIL_OTP" | "SMS_OTP") => {
-    if (purpose !== "REGISTER" || method === activeMethod) return;
+    if (!isAccountVerification || method === activeMethod) return;
     await handleDispatch(method);
   };
 
@@ -76,7 +80,7 @@ export function MfaVerificationStep({ challenge, purpose, onSuccess, onCancel }:
     }
   };
 
-  const title = purpose === "REGISTER" ? "Verify your account" : "Two-factor verification";
+  const title = isAccountVerification ? "Verify your account" : "Two-factor verification";
   const subtitle =
     activeMethod === "AUTHENTICATOR_APP"
       ? "Enter the 6-digit code from your authenticator app."
@@ -86,6 +90,19 @@ export function MfaVerificationStep({ challenge, purpose, onSuccess, onCancel }:
 
   return (
     <form onSubmit={handleVerify} className="grid gap-4">
+      {isAccountVerification && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-3 text-xs leading-relaxed text-emerald-950">
+          <p className="font-semibold flex items-center gap-1.5">
+            <CheckCircle2 className="size-4 text-emerald-700 shrink-0" />
+            Your account has been created successfully!
+          </p>
+          <p className="mt-1 text-emerald-900/90">
+            Enter the 6-digit verification code below to verify your account. If you accidentally close this page, just
+            sign in with your email and password to return here and verify — no need to register again.
+          </p>
+        </div>
+      )}
+
       <div className="rounded-xl border border-border bg-muted/40 p-4">
         <div className="flex flex-col items-center gap-2 text-center">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-navy/10 text-navy">
@@ -97,7 +114,7 @@ export function MfaVerificationStep({ challenge, purpose, onSuccess, onCancel }:
           </div>
         </div>
 
-        {purpose === "REGISTER" && (hasEmailOption || hasSmsOption) && (
+        {isAccountVerification && (hasEmailOption || hasSmsOption) && (
           <div className={`mt-3.5 grid gap-2 ${hasEmailOption && hasSmsOption ? "grid-cols-2" : "grid-cols-1"}`}>
             {hasEmailOption && (
               <Button
@@ -144,21 +161,42 @@ export function MfaVerificationStep({ challenge, purpose, onSuccess, onCancel }:
         </div>
       )}
 
-      <InputField
-        id="mfaCode"
-        label="6-digit verification code"
-        icon={ShieldCheck}
-        type="text"
-        placeholder="Enter 6-digit code"
-        autoComplete="one-time-code"
-        maxLength={6}
-        value={code}
-        hasError={Boolean(error)}
-        onChange={(v) => {
-          setCode(v.replace(/\D/g, "").slice(0, 6));
-          if (error) setError("");
-        }}
-      />
+      <div className="grid gap-2">
+        <Label htmlFor="mfaCode" className="text-[0.86rem] font-medium text-navy text-center">
+          6-digit verification code
+        </Label>
+        <div className="flex justify-center">
+          <InputOTP
+            id="mfaCode"
+            maxLength={6}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            disabled={verifying}
+            aria-invalid={Boolean(error)}
+            value={code}
+            onChange={(val) => {
+              setCode(val.replace(/\D/g, "").slice(0, 6));
+              if (error) setError("");
+            }}
+          >
+            <InputOTPGroup className={error ? "ring-2 ring-destructive/20 rounded-lg" : undefined}>
+              <InputOTPSlot
+                index={0}
+                className="h-12 w-11 sm:w-12 text-base font-bold text-navy bg-white first:rounded-l-lg"
+              />
+              <InputOTPSlot index={1} className="h-12 w-11 sm:w-12 text-base font-bold text-navy bg-white" />
+              <InputOTPSlot index={2} className="h-12 w-11 sm:w-12 text-base font-bold text-navy bg-white" />
+              <InputOTPSlot index={3} className="h-12 w-11 sm:w-12 text-base font-bold text-navy bg-white" />
+              <InputOTPSlot index={4} className="h-12 w-11 sm:w-12 text-base font-bold text-navy bg-white" />
+              <InputOTPSlot
+                index={5}
+                className="h-12 w-11 sm:w-12 text-base font-bold text-navy bg-white last:rounded-r-lg"
+              />
+            </InputOTPGroup>
+          </InputOTP>
+        </div>
+      </div>
 
       {error && <div className="rounded-lg bg-bad-bg px-3 py-2 text-xs font-medium text-bad">{error}</div>}
 

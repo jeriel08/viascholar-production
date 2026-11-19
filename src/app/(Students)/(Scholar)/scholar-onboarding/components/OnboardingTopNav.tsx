@@ -3,12 +3,15 @@
 import { LogOut } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
+import { LogoutConfirmDialog } from "@/components/LogoutConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
 
 export function OnboardingTopNav() {
   const { user, logout } = useAuth();
+  const [logoutOpen, setLogoutOpen] = useState(false);
 
   const displayName = user ? `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.email : "Scholar";
   const displayInitials = user
@@ -57,7 +60,7 @@ export function OnboardingTopNav() {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={logout}
+                onClick={() => setLogoutOpen(true)}
                 className="size-9 rounded-full text-muted-foreground hover:bg-bad-bg hover:text-bad"
                 aria-label="Log out"
               >
@@ -68,6 +71,8 @@ export function OnboardingTopNav() {
           </Tooltip>
         </div>
       </header>
+
+      <LogoutConfirmDialog open={logoutOpen} onOpenChange={setLogoutOpen} onConfirm={logout} />
     </TooltipProvider>
   );
 }

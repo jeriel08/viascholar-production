@@ -98,6 +98,8 @@ export interface RegisterResponse {
 
 export interface MfaChallengeResponse {
   mfaRequired: true;
+  mfaPurpose?: "REGISTER" | "LOGIN";
+  accountVerificationRequired?: boolean;
   mfaToken: string;
   mfaMethod: "EMAIL_OTP" | "SMS_OTP" | "AUTHENTICATOR_APP";
   mfaDestination: string;

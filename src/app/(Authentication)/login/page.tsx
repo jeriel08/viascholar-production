@@ -199,7 +199,7 @@ export default function LoginPage() {
       ) : !user && mfaChallenge ? (
         <MfaVerificationStep
           challenge={mfaChallenge}
-          purpose="LOGIN"
+          purpose={mfaChallenge.mfaPurpose ?? "LOGIN"}
           onSuccess={(loggedInUser) => {
             setMfaChallenge(null);
             router.push(getRoleTarget(loggedInUser));

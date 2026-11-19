@@ -5,8 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type React from "react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ADMIN } from "@/components/Adminshared";
+import { LogoutConfirmDialog } from "@/components/LogoutConfirmDialog";
 import {
   Sidebar,
   SidebarContent,
@@ -56,6 +57,7 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
 export function AppSidebar({ role, ...props }: AppSidebarProps) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const { setOpenMobile, isMobile } = useSidebar();
   const config = ROLE_CONFIG[role];
   const isStaffRole = role === "admin" || role === "coordinator" || role === "grantor";
@@ -286,7 +288,7 @@ export function AppSidebar({ role, ...props }: AppSidebarProps) {
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  onClick={logout}
+                  onClick={() => setLogoutOpen(true)}
                   className="flex size-8 shrink-0 items-center justify-center rounded-md text-white/70 transition-colors hover:bg-white/15 hover:text-white group-data-[collapsible=icon]:hidden"
                   aria-label="Log out"
                 >
@@ -303,6 +305,8 @@ export function AppSidebar({ role, ...props }: AppSidebarProps) {
 
       {/* Expand/Collapse Rail on Desktop */}
       <SidebarRail className="hover:bg-white/10" />
+
+      <LogoutConfirmDialog open={logoutOpen} onOpenChange={setLogoutOpen} onConfirm={logout} />
     </Sidebar>
   );
 }

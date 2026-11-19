@@ -322,7 +322,20 @@ function SignUpForm({ onMfaRequired }: { onMfaRequired: (challenge: MfaChallenge
         onTogglePassword={() => setShowConfirm((v) => !v)}
       />
 
-      {error && <div className="rounded-lg bg-bad-bg px-3 py-2 text-sm font-medium text-bad">{error}</div>}
+      {error && (
+        <div className="rounded-lg bg-bad-bg px-3 py-2 text-sm font-medium text-bad space-y-1">
+          <p>{error}</p>
+          {/already (in use|registered)/i.test(error) && (
+            <p className="text-xs font-normal text-navy">
+              Already created your account earlier?{" "}
+              <Link href="/login" className="font-semibold underline underline-offset-2 hover:text-amber">
+                Sign in here
+              </Link>{" "}
+              to continue verifying with OTP.
+            </p>
+          )}
+        </div>
+      )}
 
       <CheckboxField
         id="agree"
@@ -387,7 +400,7 @@ export default function SignupPage() {
       ) : !user && mfaChallenge ? (
         <MfaVerificationStep
           challenge={mfaChallenge}
-          purpose="REGISTER"
+          purpose={mfaChallenge.mfaPurpose ?? "REGISTER"}
           onSuccess={() => setMfaChallenge(null)}
           onCancel={() => setMfaChallenge(null)}
         />

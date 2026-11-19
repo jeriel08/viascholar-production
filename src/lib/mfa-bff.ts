@@ -10,6 +10,8 @@ export function formatMfaChallengeResponse(data: unknown, remember = false) {
 
   return {
     mfaRequired: true as const,
+    mfaPurpose: record.mfa_purpose === "REGISTER" ? ("REGISTER" as const) : ("LOGIN" as const),
+    accountVerificationRequired: Boolean(record.account_verification_required),
     mfaToken: typeof record.mfa_token === "string" ? record.mfa_token : "",
     mfaMethod:
       typeof record.mfa_method === "string"
