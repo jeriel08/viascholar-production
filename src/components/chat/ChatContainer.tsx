@@ -63,7 +63,9 @@ export function ChatContainer({ title = "Messages", subtitle = "Chat directly in
       const data = await getUserConversations();
       setConvos(data);
       if (data.length > 0 && activeId === null) {
-        setActiveId(data[0].conversation_id);
+        const paramId = Number(new URLSearchParams(window.location.search).get("conversationId"));
+        const matched = Number.isFinite(paramId) ? data.find((c) => c.conversation_id === paramId) : undefined;
+        setActiveId(matched ? matched.conversation_id : data[0].conversation_id);
       }
     } catch (err) {
       console.error("Failed to load conversations:", err);

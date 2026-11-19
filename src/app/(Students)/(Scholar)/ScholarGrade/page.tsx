@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useState } from "react";
+import { ScholarDeadlinesBanner } from "@/components/deadlines/ScholarDeadlinesBanner";
 import { SocketContext } from "@/contexts/SocketContext";
 import { type GradeReport, getGradeReportsMe } from "@/lib/api/documents";
 import { getSettings } from "@/lib/api/settings";
@@ -74,6 +75,9 @@ export default function ScholarGradePage() {
       <ScholarGradeHeader />
 
       <div className="px-5 pt-6 md:px-10 space-y-6 max-w-6xl mx-auto">
+        {/* Active / Overdue Grade Submission Deadline Reminder */}
+        <ScholarDeadlinesBanner variant="chip" requirementType="GRADES" />
+
         {/* Top: Academic Standing & Retention Evaluation Summary */}
         <AcademicStandingCard
           latestReport={latestReport}

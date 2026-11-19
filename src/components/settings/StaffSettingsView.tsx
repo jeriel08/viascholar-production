@@ -34,6 +34,7 @@ import {
 } from "@/components/Coordinatorshared";
 import { PageHeader } from "@/components/PageHeader";
 import { AcademicTermPolicyCard } from "@/components/settings/AcademicTermPolicyCard";
+import { SubmissionDeadlinesCard } from "@/components/deadlines/SubmissionDeadlinesCard";
 import { ChangePasswordDrawer, formatPasswordChangedText } from "@/components/settings/ChangePasswordDrawer";
 import { ContactVerificationDialog } from "@/components/settings/ContactVerificationDialog";
 import { DeactivateAccountDrawer } from "@/components/settings/DeactivateAccountDrawer";
@@ -831,6 +832,7 @@ export function StaffSettingsView({ staffRole }: { staffRole: StaffSettingsRole 
           </SettingsSection>
 
           <AcademicTermPolicyCard canEdit className="mb-5" />
+      <SubmissionDeadlinesCard canEdit className="mb-5" />
 
           <SettingsSection
             title="Account"

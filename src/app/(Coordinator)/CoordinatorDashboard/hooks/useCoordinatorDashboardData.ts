@@ -4,23 +4,27 @@ import { useCallback, useEffect, useState } from "react";
 import { useSocketEvent } from "@/contexts/SocketContext";
 import { ApiError } from "@/lib/api";
 import { type CoordinatorDashboardResponse, getCoordinatorDashboardData } from "@/lib/api/coordinator-dashboard";
+import { getDeadlineCompliance } from "@/lib/api/deadlines";
 
 export function useCoordinatorDashboardData() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [data, setData] = useState<CoordinatorDashboardResponse | null>(null);
+  const [overdueDeadlinesCount, setOverdueDeadlinesCount] = useState(0);
 
   const fetchDashboardData = useCallback(async (silent = false, forceRefresh = false) => {
     if (!silent) setLoading(true);
     if (forceRefresh) setRefreshing(true);
     setLoadError("");
     try {
-      const [res] = await Promise.all([
+      const [res, complianceRes] = await Promise.all([
         getCoordinatorDashboardData(forceRefresh),
+        getDeadlineCompliance().catch(() => null),
         forceRefresh ? new Promise<void>((r) => setTimeout(r, 400)) : Promise.resolve(),
       ]);
       setData(res);
+      setOverdueDeadlinesCount(complianceRes?.summary?.overdue_count ?? 0);
     } catch (err) {
       console.error("Failed to load coordinator dashboard data:", err);
       setLoadError(err instanceof ApiError ? err.message : "Failed to load dashboard data.");
@@ -67,12 +71,15 @@ export function useCoordinatorDashboardData() {
   useSocketEvent("chat:new_message", () => fetchDashboardData(true));
   useSocketEvent("announcement:created", () => fetchDashboardData(true));
   useSocketEvent("notification:received", () => fetchDashboardData(true));
+  useSocketEvent("deadline:updated", () => fetchDashboardData(true));
+  useSocketEvent("deadline:followup_sent", () => fetchDashboardData(true));
 
   return {
     loading,
     refreshing,
     loadError,
     data,
+    overdueDeadlinesCount,
     refetch: fetchDashboardData,
     refresh,
   };

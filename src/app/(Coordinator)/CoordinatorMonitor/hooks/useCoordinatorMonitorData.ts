@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ActiveScholar } from "@/components/Coordinatorshared";
 import { SocketContext } from "@/contexts/SocketContext";
 import {
@@ -10,6 +10,7 @@ import {
   listAcademicChangeRequests,
   type PendingBaselineItem,
 } from "@/lib/api/baseline";
+import { type DeadlineComplianceResponse, getDeadlineCompliance } from "@/lib/api/deadlines";
 import { getPendingDocuments, type ScholarDocument } from "@/lib/api/documents";
 import { getCoordinatorPendingEnrollments, type TermEnrollment } from "@/lib/api/enrollment";
 
@@ -34,6 +35,30 @@ export function useCoordinatorMonitorData() {
 
   const [changeRequestItems, setChangeRequestItems] = useState<AcademicChangeRequest[]>([]);
   const [loadingChangeRequests, setLoadingChangeRequests] = useState(true);
+  const [deadlineCompliance, setDeadlineCompliance] = useState<DeadlineComplianceResponse | null>(null);
+  const [loadingDeadlines, setLoadingDeadlines] = useState(true);
+  const deadlineTermRef = useRef<{ academic_year?: string; semester?: string }>({});
+
+  const fetchDeadlineCompliance = useCallback(async (academicYear?: string, semester?: string) => {
+    if (academicYear !== undefined || semester !== undefined) {
+      deadlineTermRef.current = {
+        academic_year: academicYear ?? deadlineTermRef.current.academic_year,
+        semester: semester ?? deadlineTermRef.current.semester,
+      };
+    }
+    try {
+      setLoadingDeadlines(true);
+      const res = await getDeadlineCompliance({
+        academic_year: deadlineTermRef.current.academic_year,
+        semester: deadlineTermRef.current.semester,
+      });
+      setDeadlineCompliance(res);
+    } catch (err) {
+      console.error("Failed to fetch deadline compliance:", err);
+    } finally {
+      setLoadingDeadlines(false);
+    }
+  }, []);
 
   const fetchActiveScholars = useCallback(async () => {
     try {
@@ -115,7 +140,15 @@ export function useCoordinatorMonitorData() {
     fetchPendingEnrollments();
     fetchPendingGradeDocs();
     fetchChangeRequests();
-  }, [fetchActiveScholars, fetchPendingBaselines, fetchPendingEnrollments, fetchPendingGradeDocs, fetchChangeRequests]);
+    fetchDeadlineCompliance();
+  }, [
+    fetchActiveScholars,
+    fetchPendingBaselines,
+    fetchPendingEnrollments,
+    fetchPendingGradeDocs,
+    fetchChangeRequests,
+    fetchDeadlineCompliance,
+  ]);
 
   useEffect(() => {
     refreshAll();
@@ -144,6 +177,9 @@ export function useCoordinatorMonitorData() {
     socket.on("document:changes_requested", handleRefresh);
     socket.on("academic_change:requested", handleRefresh);
     socket.on("academic_change:reviewed", handleRefresh);
+    socket.on("deadline:updated", handleRefresh);
+    socket.on("deadline:followup_sent", handleRefresh);
+    socket.on("settings:academic_term_updated", handleRefresh);
 
     return () => {
       socket.off("baseline:submitted_for_review", handleRefresh);
@@ -165,6 +201,9 @@ export function useCoordinatorMonitorData() {
       socket.off("document:changes_requested", handleRefresh);
       socket.off("academic_change:requested", handleRefresh);
       socket.off("academic_change:reviewed", handleRefresh);
+      socket.off("deadline:updated", handleRefresh);
+      socket.off("deadline:followup_sent", handleRefresh);
+      socket.off("settings:academic_term_updated", handleRefresh);
     };
   }, [socket, refreshAll]);
 
@@ -181,6 +220,9 @@ export function useCoordinatorMonitorData() {
     loadingGradeDocs,
     changeRequestItems,
     loadingChangeRequests,
+    deadlineCompliance,
+    loadingDeadlines,
+    fetchDeadlineCompliance,
     refreshAll,
   };
 }

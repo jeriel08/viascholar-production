@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, BookOpen, FileCheck, GraduationCap, Users } from "lucide-react";
+import { ArrowLeftRight, BookOpen, CalendarClock, FileCheck, GraduationCap, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CoordinatorMonitorHeader } from "@/app/(Coordinator)/CoordinatorMonitor/components/CoordinatorMonitorHeader";
 import type { ActiveScholar } from "@/components/Coordinatorshared";
@@ -18,6 +18,7 @@ import { ActiveScholarsTab } from "./components/ActiveScholarsTab";
 import { BaselineAuditsTab } from "./components/BaselineAuditsTab";
 import { CoordinatorGradeAuditsTab } from "./components/CoordinatorGradeAuditsTab";
 import { CoordinatorMonitorBanners } from "./components/CoordinatorMonitorBanners";
+import { DeadlinesTrackerTab } from "./components/DeadlinesTrackerTab";
 import { EnrollmentAuditsTab } from "./components/EnrollmentAuditsTab";
 import { useCoordinatorMonitorData } from "./hooks/useCoordinatorMonitorData";
 
@@ -61,6 +62,9 @@ export default function CoordinatorMonitorPage() {
     loadingGradeDocs,
     changeRequestItems,
     loadingChangeRequests,
+    deadlineCompliance,
+    loadingDeadlines,
+    fetchDeadlineCompliance,
     refreshAll,
   } = useCoordinatorMonitorData();
 
@@ -73,6 +77,8 @@ export default function CoordinatorMonitorPage() {
     (i) => i.status === "PENDING" || i.status === "STUDENT_CONFIRMED" || i.status === "PASSED_PRECHECK",
   ).length;
   const pendingShiftCount = changeRequestItems.filter((i) => i.status === "PENDING_GRANTOR").length;
+  const overdueDeadlineCount = deadlineCompliance?.summary.overdue_count ?? 0;
+  const missingDeadlineCount = deadlineCompliance?.summary.missing_count ?? 0;
 
   // Filter config shown in the header, swapped per active tab
   const headerFilter: HeaderFilterProps | undefined = useMemo(() => {
@@ -169,13 +175,14 @@ export default function CoordinatorMonitorPage() {
           pendingAuditCount={pendingAuditCount}
           pendingEnrollmentCount={pendingEnrollmentCount}
           pendingGradeDocCount={pendingGradeDocCount}
+          overdueDeadlineCount={overdueDeadlineCount}
           activeTab={activeTab}
           onSelectTab={setActiveTab}
         />
 
-        {/* Main 5 Tabs */}
+        {/* Main 6 Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-5 w-full space-y-4">
-          <TabsList className="grid h-auto min-h-11 w-full max-w-4xl grid-cols-2 sm:grid-cols-5 rounded-2xl sm:rounded-full bg-[#f1efe9] p-1">
+          <TabsList className="grid h-auto min-h-11 w-full max-w-5xl grid-cols-2 sm:grid-cols-6 rounded-2xl sm:rounded-full bg-[#f1efe9] p-1">
             <TabsTrigger
               value="active-scholars"
               className="gap-1.5 rounded-full text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-white data-[state=active]:text-navy data-[state=active]:shadow-sm"
@@ -235,6 +242,22 @@ export default function CoordinatorMonitorPage() {
                   {pendingShiftCount}
                 </span>
               )}
+            </TabsTrigger>
+            <TabsTrigger
+              value="deadlines"
+              className="gap-1.5 rounded-full text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-white data-[state=active]:text-navy data-[state=active]:shadow-sm"
+            >
+              <CalendarClock className="size-3.5" />
+              Deadlines
+              {overdueDeadlineCount > 0 ? (
+                <span className="ml-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                  {overdueDeadlineCount}
+                </span>
+              ) : missingDeadlineCount > 0 ? (
+                <span className="ml-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
+                  {missingDeadlineCount}
+                </span>
+              ) : null}
             </TabsTrigger>
           </TabsList>
 
@@ -306,6 +329,21 @@ export default function CoordinatorMonitorPage() {
               onSelectRequest={(req) => {
                 setSelectedChangeRequest(req);
                 setOpenChangeDrawer(true);
+              }}
+            />
+          </TabsContent>
+
+          {/* Tab 6: Submission Deadlines & Missing Requirements Tracker */}
+          <TabsContent value="deadlines">
+            <DeadlinesTrackerTab
+              data={deadlineCompliance}
+              loading={loadingDeadlines}
+              searchQuery={searchQuery}
+              onFilterTermChange={(ay, sem) => {
+                void fetchDeadlineCompliance(ay, sem);
+              }}
+              onRefresh={() => {
+                void fetchDeadlineCompliance();
               }}
             />
           </TabsContent>

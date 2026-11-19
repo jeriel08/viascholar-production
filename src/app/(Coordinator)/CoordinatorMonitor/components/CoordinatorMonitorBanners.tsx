@@ -7,6 +7,7 @@ interface CoordinatorMonitorBannersProps {
   pendingAuditCount: number;
   pendingEnrollmentCount: number;
   pendingGradeDocCount: number;
+  overdueDeadlineCount?: number;
   activeTab: string;
   onSelectTab: (tab: string) => void;
 }
@@ -15,6 +16,7 @@ export function CoordinatorMonitorBanners({
   pendingAuditCount,
   pendingEnrollmentCount,
   pendingGradeDocCount,
+  overdueDeadlineCount = 0,
   activeTab,
   onSelectTab,
 }: CoordinatorMonitorBannersProps) {
@@ -98,6 +100,34 @@ export function CoordinatorMonitorBanners({
             className="h-7.5 px-3 rounded-lg border-emerald-500/40 bg-white/90 dark:bg-emerald-950/40 hover:bg-white text-emerald-900 font-semibold text-xs shrink-0 gap-1.5 shadow-2xs"
           >
             <span>Review Grades ({pendingGradeDocCount})</span>
+            <ArrowRight className="size-3.5" />
+          </Button>
+        </div>
+      )}
+
+      {/* Action Callout Banner for Overdue Requirements */}
+      {overdueDeadlineCount > 0 && activeTab !== "deadlines" && (
+        <div className="mt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-950 dark:text-rose-100 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-2.5 w-2.5 rounded-full bg-rose-600 shrink-0" />
+            <div className="text-xs">
+              <span className="font-bold text-rose-900 dark:text-rose-200">
+                {overdueDeadlineCount} overdue requirement {overdueDeadlineCount === 1 ? "submission" : "submissions"}{" "}
+                flagged.
+              </span>{" "}
+              <span className="text-muted-foreground hidden md:inline">
+                Follow up with scholars who have not yet submitted their enrollment or term grades.
+              </span>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onSelectTab("deadlines")}
+            className="h-7.5 px-3 rounded-lg border-rose-500/40 bg-white/90 dark:bg-rose-950/40 hover:bg-white text-rose-900 font-semibold text-xs shrink-0 gap-1.5 shadow-2xs"
+          >
+            <span>Open Deadlines ({overdueDeadlineCount})</span>
             <ArrowRight className="size-3.5" />
           </Button>
         </div>

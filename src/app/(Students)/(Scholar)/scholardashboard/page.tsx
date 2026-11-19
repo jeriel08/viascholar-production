@@ -1,5 +1,6 @@
 "use client";
 
+import { ScholarDeadlinesBanner } from "@/components/deadlines/ScholarDeadlinesBanner";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ScholarAcademicStandingBanner } from "./components/ScholarAcademicStandingBanner";
@@ -67,6 +68,9 @@ export default function ScholarDashboardPage() {
 
         {/* 2. Dynamic Academic Standing / Probation / Appeal / Archived Alert Banner */}
         <ScholarAcademicStandingBanner standing={data.academic_standing} profile={data.profile} />
+
+        {/* 2b. Active & Overdue Requirement Deadlines */}
+        <ScholarDeadlinesBanner />
 
         {/* 3. Core Metric KPI Cards (4 metrics) */}
         <ScholarKpiCards

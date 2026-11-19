@@ -12,7 +12,8 @@ export function GlobalStyles() {
         line-height: 1.45;
       }
       .vd h1, .vd h2, .vd h3 { font-family: 'Inter', -apple-system, sans-serif; font-weight: 700; color: #14213A; }
-      .vd a { color: inherit; text-decoration: none; }
+      .vd a { text-decoration: none; }
+      .vd a:not([data-slot]) { color: inherit; }
       /* NOTE: the reset below deliberately skips ShadCN controls (they all
          carry a data-slot attribute). This style block is unlayered, so it
          would otherwise override every Tailwind utility (which lives in a

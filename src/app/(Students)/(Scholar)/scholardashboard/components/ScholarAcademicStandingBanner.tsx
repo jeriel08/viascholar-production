@@ -143,11 +143,15 @@ export function ScholarAcademicStandingBanner({ standing, profile }: ScholarAcad
           <Button
             asChild
             size="sm"
-            className="h-8.5 shrink-0 rounded-full bg-[#8a6410] px-4 text-xs font-semibold text-white hover:bg-[#705009] shadow-xs"
+            className="h-8.5 shrink-0 rounded-full bg-[#8a6410] px-4 text-xs font-semibold text-white! hover:bg-[#705009] shadow-xs"
           >
-            <Link href="/ScholarGrade" className="flex items-center gap-1.5">
-              <span>View Grade Records</span>
-              <ArrowRight className="size-3.5" />
+            <Link
+              href="/ScholarGrade"
+              style={{ color: "#ffffff" }}
+              className="inline-flex items-center gap-1.5 text-white!"
+            >
+              <span className="text-white!">View Grade Records</span>
+              <ArrowRight className="size-3.5 text-white" />
             </Link>
           </Button>
         </div>
@@ -181,11 +185,15 @@ export function ScholarAcademicStandingBanner({ standing, profile }: ScholarAcad
           <Button
             asChild
             size="sm"
-            className="h-8.5 shrink-0 rounded-full bg-rose-700 px-4 text-xs font-semibold text-white hover:bg-rose-800 shadow-xs"
+            className="h-8.5 shrink-0 rounded-full bg-rose-700 px-4 text-xs font-semibold text-white! hover:bg-rose-800 shadow-xs"
           >
-            <Link href="/ScholarGrade" className="flex items-center gap-1.5">
-              <span>File Second Chance Appeal</span>
-              <ArrowRight className="size-3.5" />
+            <Link
+              href="/ScholarGrade"
+              style={{ color: "#ffffff" }}
+              className="inline-flex items-center gap-1.5 text-white!"
+            >
+              <span className="text-white!">File Second Chance Appeal</span>
+              <ArrowRight className="size-3.5 text-white" />
             </Link>
           </Button>
         </div>

@@ -16,7 +16,8 @@ import { useCoordinatorDashboardData } from "./hooks/useCoordinatorDashboardData
 
 export default function CoordinatorDashboardPage() {
   const { user } = useAuth();
-  const { data, loading, refreshing, loadError, refetch, refresh } = useCoordinatorDashboardData();
+  const { data, overdueDeadlinesCount, loading, refreshing, loadError, refetch, refresh } =
+    useCoordinatorDashboardData();
 
   const coordinatorName = user ? `${user.first_name} ${user.last_name}`.trim() : "Coordinator";
 
@@ -77,7 +78,7 @@ export default function CoordinatorDashboardPage() {
         />
 
         {/* 2. Urgent Actions Alert Banner */}
-        <CoordinatorUrgentActionsBanner kpis={data.kpis} />
+        <CoordinatorUrgentActionsBanner kpis={data.kpis} overdueDeadlinesCount={overdueDeadlinesCount} />
 
         {/* 3. Core Operational KPI Cards (4 metrics) */}
         <CoordinatorKpiCards kpis={data.kpis} />

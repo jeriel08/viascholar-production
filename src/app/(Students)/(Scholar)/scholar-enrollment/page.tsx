@@ -2,6 +2,7 @@
 
 import { AlertCircle, AlertTriangle, BookOpen, FileText, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { ScholarDeadlinesBanner } from "@/components/deadlines/ScholarDeadlinesBanner";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -121,6 +122,9 @@ export default function ScholarEnrollmentPage() {
           <>
             {/* Header Scholar & Term Context Card */}
             <ScholarTermContextCard enrollmentState={enrollmentState} loading={loading} onRefresh={fetchState} />
+
+            {/* Active / Overdue Enrollment Submission Deadline Reminder */}
+            <ScholarDeadlinesBanner variant="chip" requirementType="ENROLLMENT" />
 
             {/* If Scholar has active academic standing lock (appeal pending / probation review), display lock card */}
             {isAcademicLocked && academicLock ? (

@@ -1,6 +1,15 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, CheckCircle2, Clock, FileSpreadsheet, Lock, Receipt } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  FileSpreadsheet,
+  Lock,
+  Receipt,
+} from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,12 +17,21 @@ import type { CoordinatorDashboardKpis } from "@/lib/api/coordinator-dashboard";
 
 interface CoordinatorUrgentActionsBannerProps {
   kpis: CoordinatorDashboardKpis;
+  overdueDeadlinesCount?: number;
 }
 
-export function CoordinatorUrgentActionsBanner({ kpis }: CoordinatorUrgentActionsBannerProps) {
+export function CoordinatorUrgentActionsBanner({
+  kpis,
+  overdueDeadlinesCount = 0,
+}: CoordinatorUrgentActionsBannerProps) {
   const { pendingBaselineFreezeCount, pendingEnrollmentsCount, pendingOrCount, pendingReviewApplicants } = kpis;
 
-  const totalUrgent = pendingBaselineFreezeCount + pendingEnrollmentsCount + pendingOrCount + pendingReviewApplicants;
+  const totalUrgent =
+    pendingBaselineFreezeCount +
+    pendingEnrollmentsCount +
+    pendingOrCount +
+    pendingReviewApplicants +
+    overdueDeadlinesCount;
 
   if (totalUrgent === 0) {
     return (
@@ -98,11 +116,33 @@ export function CoordinatorUrgentActionsBanner({ kpis }: CoordinatorUrgentAction
                   {pendingReviewApplicants > 1 ? "s" : ""} in Screening
                 </span>
               )}
+              {overdueDeadlinesCount > 0 && (
+                <Link
+                  href="/CoordinatorMonitor?tab=deadlines"
+                  className="flex items-center gap-1 font-semibold text-rose-700 hover:underline"
+                >
+                  <CalendarClock className="size-3 text-rose-700" />
+                  {overdueDeadlinesCount} Overdue Requirement{overdueDeadlinesCount > 1 ? "s" : ""}
+                </Link>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-center">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          {overdueDeadlinesCount > 0 && (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-8.5 shrink-0 rounded-full border-rose-300 bg-white px-3.5 text-xs font-semibold text-rose-800 hover:bg-rose-50 shadow-2xs"
+            >
+              <Link href="/CoordinatorMonitor?tab=deadlines" className="flex items-center gap-1.5">
+                <CalendarClock className="size-3.5" />
+                <span>Overdue Deadlines</span>
+              </Link>
+            </Button>
+          )}
           <Button
             asChild
             size="sm"
