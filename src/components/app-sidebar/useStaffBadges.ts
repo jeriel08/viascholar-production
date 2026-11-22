@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useSocketEvent } from "@/contexts/SocketContext";
 import { listApplications } from "@/lib/api/applications";
 import { getCoordinatorPendingBaselines } from "@/lib/api/baseline";
@@ -22,48 +23,97 @@ export interface StaffBadges {
   programs?: number;
 }
 
+interface BadgeSnapshot {
+  applicants: number | null;
+  meetings: number | null;
+  scholars: number | null;
+  disbursements: number | string | null;
+  schools: number | null;
+  programs: number | null;
+}
+
+const EMPTY_BADGES: BadgeSnapshot = {
+  applicants: null,
+  meetings: null,
+  scholars: null,
+  disbursements: null,
+  schools: null,
+  programs: null,
+};
+
+// Module-level cache preserves badge counts across cross-layout navigations
+// (e.g. Coordinator layout <-> shared /Deadlines or /Schools layouts) so
+// badges do not flash empty while background revalidation runs.
+const badgeCache = new Map<string, BadgeSnapshot>();
+let cachedUserId: number | null = null;
+
+function readCachedBadges(cacheKey: string | null): BadgeSnapshot {
+  if (!cacheKey) return EMPTY_BADGES;
+  return badgeCache.get(cacheKey) ?? EMPTY_BADGES;
+}
+
 // Live sidebar counts. Badges stay hidden while loading (or on error) so
 // the sidebar never flashes stale mock numbers — undefined means no badge.
 export function useStaffBadges(opts: { includeApplicants: boolean; role?: SidebarRole }): StaffBadges {
-  const [applicants, setApplicants] = useState<number | null>(null);
-  const [meetings, setMeetings] = useState<number | null>(null);
-  const [scholars, setScholars] = useState<number | null>(null);
-  const [disbursements, setDisbursements] = useState<number | string | null>(null);
-  const [schools, setSchools] = useState<number | null>(null);
-  const [programs, setPrograms] = useState<number | null>(null);
+  const { user } = useAuth();
+  const userId = user?.user_id ?? null;
+  const cacheKey = userId != null ? `${userId}:${opts.role ?? "none"}` : null;
+
+  if (userId !== cachedUserId) {
+    badgeCache.clear();
+    cachedUserId = userId;
+  }
+
+  const [badges, setBadges] = useState<BadgeSnapshot>(() => readCachedBadges(cacheKey));
+
+  useEffect(() => {
+    setBadges(readCachedBadges(cacheKey));
+  }, [cacheKey]);
 
   const refreshBadges = useCallback(() => {
+    if (userId == null || !cacheKey) {
+      return undefined;
+    }
+
     let alive = true;
+    const commit = (partial: Partial<BadgeSnapshot>) => {
+      if (!alive) return;
+      const merged: BadgeSnapshot = {
+        ...readCachedBadges(cacheKey),
+        ...partial,
+      };
+      badgeCache.set(cacheKey, merged);
+      setBadges((prev) => ({ ...prev, ...partial }));
+    };
+
     if (opts.includeApplicants) {
       Promise.all([
         listSchools(false).catch(() => []),
         listAcademicPrograms(false).catch(() => []),
       ])
         .then(([schoolList, programList]) => {
-          if (alive) {
-            const pendingSchoolsCount = schoolList.filter((s) => !s.is_active).length;
-            const pendingProgramsCount = programList.filter((p) => !p.is_active).length;
-            setSchools(pendingSchoolsCount);
-            setPrograms(pendingProgramsCount);
-          }
+          const pendingSchoolsCount = schoolList.filter((s) => !s.is_active).length;
+          const pendingProgramsCount = programList.filter((p) => !p.is_active).length;
+          commit({
+            schools: pendingSchoolsCount,
+            programs: pendingProgramsCount,
+          });
         })
         .catch(() => undefined);
 
       Promise.all([listApplications(), listContracts().catch(() => [])])
         .then(([rows, contracts]) => {
-          if (alive) {
-            const contractProfileIds = new Set(contracts.map((c) => c.scholar_profile_id));
-            const active = rows.filter((r) => {
-              const isAccepted =
-                r.status === "APPROVED" || (typeof r.stage === "string" && r.stage.trim().toLowerCase() === "accepted");
-              const hasContract =
-                contractProfileIds.has(r.scholar_profile_id) ||
-                Boolean(r.scholar_profile?.contracts && r.scholar_profile.contracts.length > 0) ||
-                (r.scholar_profile?._count?.contracts ?? 0) > 0;
-              return !(isAccepted && hasContract) && r.status !== "REJECTED";
-            });
-            setApplicants(active.length);
-          }
+          const contractProfileIds = new Set(contracts.map((c) => c.scholar_profile_id));
+          const active = rows.filter((r) => {
+            const isAccepted =
+              r.status === "APPROVED" || (typeof r.stage === "string" && r.stage.trim().toLowerCase() === "accepted");
+            const hasContract =
+              contractProfileIds.has(r.scholar_profile_id) ||
+              Boolean(r.scholar_profile?.contracts && r.scholar_profile.contracts.length > 0) ||
+              (r.scholar_profile?._count?.contracts ?? 0) > 0;
+            return !(isAccepted && hasContract) && r.status !== "REJECTED";
+          });
+          commit({ applicants: active.length });
         })
         .catch(() => undefined);
 
@@ -75,84 +125,88 @@ export function useStaffBadges(opts: { includeApplicants: boolean; role?: Sideba
         getPendingAcademicAppeals().catch(() => []),
       ])
         .then(([baselines, enrollments, disbList, gradeDocs, appeals]) => {
-          if (alive) {
-            const pendingBaselines = baselines.filter(
-              (i) => i.academic_baseline_status === "PENDING_COORDINATOR_REVIEW",
+          const pendingBaselines = baselines.filter(
+            (i) => i.academic_baseline_status === "PENDING_COORDINATOR_REVIEW",
+          ).length;
+
+          let pendingEnrollments = 0;
+          let pendingDisbursements = 0;
+          let pendingGradeAudits = 0;
+          let pendingAppeals = 0;
+
+          const isScholarGradeDoc = (g: (typeof gradeDocs)[number]) => {
+            const role = g.scholar_profile?.user?.role;
+            if (role && role !== "SCHOLAR") return false;
+            const type = (g.document_type || "").trim();
+            const label = (g.label || "").trim();
+            return (
+              !/^(tor|transcript|form\s*138|form\s*137|form\s*9|sf9|report\s*card|soa|cor|statement_of_account|certificate_of_registration|prospectus|curriculum|receipt)/i.test(
+                type,
+              ) &&
+              !/^(tor|transcript|form\s*138|form\s*137|form\s*9|sf9|report\s*card|soa|cor|statement_of_account|certificate_of_registration|prospectus|curriculum|receipt)/i.test(
+                label,
+              )
+            );
+          };
+
+          // Academic appeals awaiting Grantor verdict
+          const grantorPendingAppealsCount = Array.isArray(appeals)
+            ? appeals.filter((a) => a.appeal_status === "PENDING_GRANTOR").length
+            : 0;
+
+          if (opts.role === "grantor") {
+            // For Grantor: count Coordinator-endorsed enrollments awaiting authorization
+            pendingEnrollments = enrollments.filter(
+              (e) => e.status === "APPROVED" && (!e.disbursement || e.disbursement.status === "PENDING"),
+            ).length;
+            // For Grantor: count disbursements pending batch authorization
+            pendingDisbursements = disbList.filter((d) => d.status === "PENDING").length;
+            // For Grantor: count strictly pending second-chance appeals awaiting decision
+            pendingAppeals = grantorPendingAppealsCount;
+
+            // Grantor Scholars badge strictly reflects actionable pendings (endorsed enrollments + pending appeals).
+            // Never include coordinator-only baseline reviews, and never count scholars on probation / "Needs Attention".
+            commit({
+              scholars: pendingEnrollments + pendingAppeals,
+              disbursements: pendingDisbursements,
+            });
+          } else if (opts.role === "coordinator") {
+            // For Coordinator: count enrollments awaiting coordinator audit
+            pendingEnrollments = enrollments.filter((e) => e.status === "PENDING_REVIEW").length;
+            // For Coordinator: count items ready for check issuance + ORs submitted awaiting audit
+            pendingDisbursements = disbList.filter(
+              (d) => d.status === "AUTHORIZED" || d.status === "RELEASED" || d.status === "OR_SUBMITTED",
+            ).length;
+            // For Coordinator: count CCG/grade docs awaiting review
+            pendingGradeAudits = gradeDocs.filter(
+              (g) =>
+                isScholarGradeDoc(g) &&
+                (g.status === "PENDING" || g.status === "STUDENT_CONFIRMED" || g.status === "PASSED_PRECHECK"),
             ).length;
 
-            let pendingEnrollments = 0;
-            let pendingDisbursements = 0;
-            let pendingGradeAudits = 0;
-            let pendingAppeals = 0;
+            commit({
+              scholars: pendingBaselines + pendingEnrollments + pendingGradeAudits,
+              disbursements: pendingDisbursements,
+            });
+          } else {
+            // For Admin: sum all staff action queues
+            pendingEnrollments = enrollments.filter(
+              (e) =>
+                e.status === "PENDING_REVIEW" ||
+                (e.status === "APPROVED" && (!e.disbursement || e.disbursement.status === "PENDING")),
+            ).length;
+            pendingDisbursements = disbList.filter(
+              (d) => d.status === "PENDING" || d.status === "AUTHORIZED" || d.status === "OR_SUBMITTED",
+            ).length;
+            pendingGradeAudits = gradeDocs.filter(
+              (g) => isScholarGradeDoc(g) && (g.status === "PENDING" || g.status === "STUDENT_CONFIRMED"),
+            ).length;
+            pendingAppeals = grantorPendingAppealsCount;
 
-            const isScholarGradeDoc = (g: (typeof gradeDocs)[number]) => {
-              const role = g.scholar_profile?.user?.role;
-              if (role && role !== "SCHOLAR") return false;
-              const type = (g.document_type || "").trim();
-              const label = (g.label || "").trim();
-              return (
-                !/^(tor|transcript|form\s*138|form\s*137|form\s*9|sf9|report\s*card|soa|cor|statement_of_account|certificate_of_registration|prospectus|curriculum|receipt)/i.test(
-                  type,
-                ) &&
-                !/^(tor|transcript|form\s*138|form\s*137|form\s*9|sf9|report\s*card|soa|cor|statement_of_account|certificate_of_registration|prospectus|curriculum|receipt)/i.test(
-                  label,
-                )
-              );
-            };
-
-            // Academic appeals awaiting Grantor verdict
-            const grantorPendingAppealsCount = Array.isArray(appeals)
-              ? appeals.filter((a) => a.appeal_status === "PENDING_GRANTOR").length
-              : 0;
-
-            if (opts.role === "grantor") {
-              // For Grantor: count Coordinator-endorsed enrollments awaiting authorization
-              pendingEnrollments = enrollments.filter(
-                (e) => e.status === "APPROVED" && (!e.disbursement || e.disbursement.status === "PENDING"),
-              ).length;
-              // For Grantor: count disbursements pending batch authorization
-              pendingDisbursements = disbList.filter((d) => d.status === "PENDING").length;
-              // For Grantor: count strictly pending second-chance appeals awaiting decision
-              pendingAppeals = grantorPendingAppealsCount;
-
-              // Grantor Scholars badge strictly reflects actionable pendings (endorsed enrollments + pending appeals).
-              // Never include coordinator-only baseline reviews, and never count scholars on probation / "Needs Attention".
-              setScholars(pendingEnrollments + pendingAppeals);
-              setDisbursements(pendingDisbursements);
-            } else if (opts.role === "coordinator") {
-              // For Coordinator: count enrollments awaiting coordinator audit
-              pendingEnrollments = enrollments.filter((e) => e.status === "PENDING_REVIEW").length;
-              // For Coordinator: count items ready for check issuance + ORs submitted awaiting audit
-              pendingDisbursements = disbList.filter(
-                (d) => d.status === "AUTHORIZED" || d.status === "RELEASED" || d.status === "OR_SUBMITTED",
-              ).length;
-              // For Coordinator: count CCG/grade docs awaiting review
-              pendingGradeAudits = gradeDocs.filter(
-                (g) =>
-                  isScholarGradeDoc(g) &&
-                  (g.status === "PENDING" || g.status === "STUDENT_CONFIRMED" || g.status === "PASSED_PRECHECK"),
-              ).length;
-
-              setScholars(pendingBaselines + pendingEnrollments + pendingGradeAudits);
-              setDisbursements(pendingDisbursements);
-            } else {
-              // For Admin: sum all staff action queues
-              pendingEnrollments = enrollments.filter(
-                (e) =>
-                  e.status === "PENDING_REVIEW" ||
-                  (e.status === "APPROVED" && (!e.disbursement || e.disbursement.status === "PENDING")),
-              ).length;
-              pendingDisbursements = disbList.filter(
-                (d) => d.status === "PENDING" || d.status === "AUTHORIZED" || d.status === "OR_SUBMITTED",
-              ).length;
-              pendingGradeAudits = gradeDocs.filter(
-                (g) => isScholarGradeDoc(g) && (g.status === "PENDING" || g.status === "STUDENT_CONFIRMED"),
-              ).length;
-              pendingAppeals = grantorPendingAppealsCount;
-
-              setScholars(pendingBaselines + pendingEnrollments + pendingGradeAudits + pendingAppeals);
-              setDisbursements(pendingDisbursements);
-            }
+            commit({
+              scholars: pendingBaselines + pendingEnrollments + pendingGradeAudits + pendingAppeals,
+              disbursements: pendingDisbursements,
+            });
           }
         })
         .catch(() => undefined);
@@ -161,13 +215,11 @@ export function useStaffBadges(opts: { includeApplicants: boolean; role?: Sideba
     if (opts.role === "scholar") {
       getMyScholarDisbursements()
         .then((items) => {
-          if (alive) {
-            const needsAction = items.some(
-              (d) =>
-                (d.status === "CHECK_ISSUED" || d.status === "CLAIMED" || d.status === "RELEASED") && !d.or_document_id,
-            );
-            setDisbursements(needsAction ? "!" : null);
-          }
+          const needsAction = items.some(
+            (d) =>
+              (d.status === "CHECK_ISSUED" || d.status === "CLAIMED" || d.status === "RELEASED") && !d.or_document_id,
+          );
+          commit({ disbursements: needsAction ? "!" : null });
         })
         .catch(() => undefined);
     }
@@ -180,13 +232,13 @@ export function useStaffBadges(opts: { includeApplicants: boolean; role?: Sideba
       listMeetings({ status: "RESCHEDULED", from: nowIso, limit: 1, page: 1 }),
     ])
       .then(([scheduled, rescheduled]) => {
-        if (alive) setMeetings(scheduled.total + rescheduled.total);
+        commit({ meetings: scheduled.total + rescheduled.total });
       })
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [opts.includeApplicants, opts.role]);
+  }, [opts.includeApplicants, opts.role, userId, cacheKey]);
 
   useEffect(() => {
     return refreshBadges();
@@ -233,12 +285,14 @@ export function useStaffBadges(opts: { includeApplicants: boolean; role?: Sideba
 
 
   return {
-    applicants: applicants != null && applicants > 0 ? applicants : undefined,
-    meetings: meetings != null && meetings > 0 ? meetings : undefined,
-    scholars: scholars != null && scholars > 0 ? scholars : undefined,
+    applicants: badges.applicants != null && badges.applicants > 0 ? badges.applicants : undefined,
+    meetings: badges.meetings != null && badges.meetings > 0 ? badges.meetings : undefined,
+    scholars: badges.scholars != null && badges.scholars > 0 ? badges.scholars : undefined,
     disbursements:
-      disbursements != null && (typeof disbursements === "string" || disbursements > 0) ? disbursements : undefined,
-    schools: schools != null && schools > 0 ? schools : undefined,
-    programs: programs != null && programs > 0 ? programs : undefined,
+      badges.disbursements != null && (typeof badges.disbursements === "string" || badges.disbursements > 0)
+        ? badges.disbursements
+        : undefined,
+    schools: badges.schools != null && badges.schools > 0 ? badges.schools : undefined,
+    programs: badges.programs != null && badges.programs > 0 ? badges.programs : undefined,
   };
 }
