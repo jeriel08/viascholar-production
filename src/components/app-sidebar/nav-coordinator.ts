@@ -4,6 +4,7 @@ import {
   BookOpen,
   Building2,
   Calendar,
+  CalendarClock,
   CreditCard,
   GraduationCap,
   Home,
@@ -30,6 +31,7 @@ export const COORDINATOR_NAV_GROUPS: NavGroup[] = [
     items: [
       { key: "applicants", label: "Applicants", icon: Users, href: "/CoordinatorApplicants" },
       { key: "scholars", label: "Scholars", icon: GraduationCap, href: "/CoordinatorMonitor" },
+      { key: "deadlines", label: "Deadlines", icon: CalendarClock, href: "/Deadlines" },
       { key: "payment", label: "Disbursements", icon: CreditCard, href: "/CoordinatorPayment" },
       { key: "meeting", label: "Meetings", icon: Calendar, href: "/CoordinatorMeeting" },
     ],

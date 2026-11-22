@@ -56,6 +56,24 @@ export function EnrollmentAuditDrawer({ enrollmentId, open, onClose, onReviewed 
 
   if (!open || !enrollmentId) return null;
 
+  const handleVerify = async () => {
+    try {
+      setIsSubmitting(true);
+      const res = await reviewCoordinatorEnrollment(enrollmentId, {
+        action: "VERIFY",
+        approved_amount: approvedAmount,
+      });
+      toast.success(res.message);
+      onReviewed();
+      onClose();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to verify enrollment documents.";
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleApprove = async () => {
     try {
       setIsSubmitting(true);
@@ -368,6 +386,46 @@ export function EnrollmentAuditDrawer({ enrollmentId, open, onClose, onReviewed 
                     </div>
                   );
                 })()
+              ) : enrollment.status === "VERIFIED" ? (
+                <div className="pt-3 border-t border-slate-200 mt-auto flex items-center justify-between gap-3 shrink-0 flex-wrap">
+                  <div className="flex items-center gap-2.5 text-xs text-indigo-900 bg-indigo-50/90 border border-indigo-200 rounded-xl px-4 py-2.5 flex-1 min-w-[220px] shadow-2xs">
+                    <CheckCircle2 className="size-4 text-indigo-600 shrink-0" />
+                    <div>
+                      <span className="font-bold">
+                        Documents Verified — Ready for Grantor Endorsement
+                        {enrollment.total_assessment !== null
+                          ? ` (${formatCurrency(Number(enrollment.total_assessment))})`
+                          : ""}
+                      </span>
+                      <p className="text-[11px] text-indigo-700 mt-0.5">
+                        Endorse together in batch from the Deadlines page, or endorse this scholar now.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        setCoordinatorNotes("");
+                        setRequestChangesOpen(true);
+                      }}
+                      className="h-9.5 rounded-xl border-amber-300 bg-amber-50/60 hover:bg-amber-100 text-amber-900 text-xs font-semibold px-3.5"
+                    >
+                      Request Correction
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={handleApprove}
+                      className="h-9.5 rounded-xl bg-[#0a4f42] hover:bg-[#083c32] text-white text-xs font-bold px-4 gap-2 shadow-xs"
+                    >
+                      <CheckCircle2 className="size-4" />
+                      <span>Endorse to Grantor Now</span>
+                    </Button>
+                  </div>
+                </div>
               ) : enrollment.status === "REJECTED" ? (
                 <div className="pt-3 border-t border-slate-200 mt-auto flex items-center justify-between gap-3 shrink-0">
                   <div className="flex items-center gap-2.5 text-xs text-rose-800 bg-rose-50/90 border border-rose-200 rounded-xl px-4 py-2.5 w-full shadow-2xs">
@@ -381,7 +439,7 @@ export function EnrollmentAuditDrawer({ enrollmentId, open, onClose, onReviewed 
                   </div>
                 </div>
               ) : (
-                <div className="pt-3 border-t border-slate-200 mt-auto flex items-center justify-between gap-3 shrink-0">
+                <div className="pt-3 border-t border-slate-200 mt-auto flex items-center justify-between gap-2.5 shrink-0 flex-wrap">
                   <div className="flex items-center gap-2">
                     <Button
                       type="button"
@@ -409,15 +467,26 @@ export function EnrollmentAuditDrawer({ enrollmentId, open, onClose, onReviewed 
                     </Button>
                   </div>
 
-                  <Button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={handleApprove}
-                    className="h-9.5 rounded-xl bg-[#0a4f42] hover:bg-[#083c32] text-white text-xs font-bold px-5 gap-2 shadow-xs"
-                  >
-                    <CheckCircle2 className="size-4" />
-                    <span>Accept & Endorse to Grantor</span>
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isSubmitting}
+                      onClick={handleApprove}
+                      className="h-9.5 rounded-xl border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold px-3.5"
+                    >
+                      <span>Verify &amp; Endorse Now</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={handleVerify}
+                      className="h-9.5 rounded-xl bg-[#0a4f42] hover:bg-[#083c32] text-white text-xs font-bold px-5 gap-2 shadow-xs"
+                    >
+                      <CheckCircle2 className="size-4" />
+                      <span>Verify (Ready to Endorse)</span>
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>

@@ -118,7 +118,7 @@ export function CoordinatorUrgentActionsBanner({
               )}
               {overdueDeadlinesCount > 0 && (
                 <Link
-                  href="/CoordinatorMonitor?tab=deadlines"
+                  href="/Deadlines"
                   className="flex items-center gap-1 font-semibold text-rose-700 hover:underline"
                 >
                   <CalendarClock className="size-3 text-rose-700" />
@@ -137,7 +137,7 @@ export function CoordinatorUrgentActionsBanner({
               size="sm"
               className="h-8.5 shrink-0 rounded-full border-rose-300 bg-white px-3.5 text-xs font-semibold text-rose-800 hover:bg-rose-50 shadow-2xs"
             >
-              <Link href="/CoordinatorMonitor?tab=deadlines" className="flex items-center gap-1.5">
+              <Link href="/Deadlines" className="flex items-center gap-1.5">
                 <CalendarClock className="size-3.5" />
                 <span>Overdue Deadlines</span>
               </Link>

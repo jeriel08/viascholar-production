@@ -43,6 +43,7 @@ export function EnrollmentAuditsTab({
 
       if (filter === "PENDING")
         return matchesSearch && (item.status === "PENDING_REVIEW" || item.status === "SUBMITTED");
+      if (filter === "VERIFIED") return matchesSearch && item.status === "VERIFIED";
       if (filter === "CHANGES_REQUESTED") return matchesSearch && item.status === "CHANGES_REQUESTED";
       if (filter === "APPROVED")
         return matchesSearch && item.status === "APPROVED" && item.disbursement?.status !== "SETTLED";
@@ -131,6 +132,15 @@ export function EnrollmentAuditsTab({
         <Badge className="bg-rose-50 text-rose-900 border-rose-300 text-xs gap-1 font-semibold py-0.5">
           <X className="size-3 text-rose-600" />
           Rejected
+        </Badge>
+      );
+    }
+
+    if (item.status === "VERIFIED") {
+      return (
+        <Badge className="bg-indigo-50 text-indigo-800 border-indigo-200 text-xs gap-1 font-semibold py-0.5">
+          <CheckCircle2 className="size-3 text-indigo-600" />
+          Verified · Ready to Endorse
         </Badge>
       );
     }

@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarClock, Edit2, Plus, Power, Trash2 } from "lucide-react";
+import { CalendarClock, Edit2, Plus, Power, Trash2, Users } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -160,46 +161,60 @@ export function SubmissionDeadlinesCard({ canEdit = true, className = "" }: Subm
                     </p>
                   </div>
 
-                  {canEdit && (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={busyId === d.deadline_id}
-                        title={d.is_active ? "Pause deadline" : "Activate deadline"}
-                        onClick={() => handleToggleActive(d)}
-                        className="text-muted-foreground hover:text-navy"
-                      >
-                        <Power className="size-3.5" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={busyId === d.deadline_id}
-                        title="Edit deadline"
-                        onClick={() => {
-                          setEditing(d);
-                          setDialogOpen(true);
-                        }}
-                        className="text-muted-foreground hover:text-navy"
-                      >
-                        <Edit2 className="size-3.5" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={busyId === d.deadline_id}
-                        title="Delete deadline"
-                        onClick={() => handleDelete(d)}
-                        className="text-muted-foreground hover:text-rose-600"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="h-7.5 gap-1 rounded-lg border-line bg-white px-2.5 text-[11px] font-semibold text-navy hover:bg-tint"
+                    >
+                      <Link href={`/Deadlines?deadlineId=${d.deadline_id}`}>
+                        <Users className="size-3" />
+                        View Scholars
+                      </Link>
+                    </Button>
+
+                    {canEdit && (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          disabled={busyId === d.deadline_id}
+                          title={d.is_active ? "Pause deadline" : "Activate deadline"}
+                          onClick={() => handleToggleActive(d)}
+                          className="text-muted-foreground hover:text-navy"
+                        >
+                          <Power className="size-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          disabled={busyId === d.deadline_id}
+                          title="Edit deadline"
+                          onClick={() => {
+                            setEditing(d);
+                            setDialogOpen(true);
+                          }}
+                          className="text-muted-foreground hover:text-navy"
+                        >
+                          <Edit2 className="size-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          disabled={busyId === d.deadline_id}
+                          title="Delete deadline"
+                          onClick={() => handleDelete(d)}
+                          className="text-muted-foreground hover:text-rose-600"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </div>
               );
             })

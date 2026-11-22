@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 interface CoordinatorMonitorBannersProps {
@@ -121,14 +122,15 @@ export function CoordinatorMonitorBanners({
             </div>
           </div>
           <Button
-            type="button"
+            asChild
             size="sm"
             variant="outline"
-            onClick={() => onSelectTab("deadlines")}
             className="h-7.5 px-3 rounded-lg border-rose-500/40 bg-white/90 dark:bg-rose-950/40 hover:bg-white text-rose-900 font-semibold text-xs shrink-0 gap-1.5 shadow-2xs"
           >
-            <span>Open Deadlines ({overdueDeadlineCount})</span>
-            <ArrowRight className="size-3.5" />
+            <Link href="/Deadlines">
+              <span>Open Deadlines ({overdueDeadlineCount})</span>
+              <ArrowRight className="size-3.5" />
+            </Link>
           </Button>
         </div>
       )}

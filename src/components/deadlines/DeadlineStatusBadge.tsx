@@ -1,0 +1,81 @@
+"use client";
+
+import { CheckCircle2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import type { DeadlineComplianceItem } from "@/lib/api/deadlines";
+
+export function DeadlineStatusBadge({ item }: { item: DeadlineComplianceItem }) {
+  switch (item.status) {
+    case "OVERDUE":
+      return (
+        <Badge className="bg-rose-100 text-rose-800 border-rose-200 text-[11px] font-semibold">
+          Overdue · {item.days_overdue}d
+        </Badge>
+      );
+    case "NEEDS_ACTION":
+      return (
+        <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[11px] font-semibold">
+          Needs Re-submission
+        </Badge>
+      );
+    case "UPCOMING":
+      return (
+        <Badge className="bg-amber-50 text-amber-800 border-amber-200 text-[11px] font-semibold">
+          Due in {item.days_remaining}d
+        </Badge>
+      );
+    case "NOT_SUBMITTED":
+      return (
+        <Badge variant="outline" className="border-line text-navy text-[11px] font-semibold">
+          Pending ({item.days_remaining}d left)
+        </Badge>
+      );
+    case "SUBMITTED": {
+      const stage = item.submission?.review_stage;
+      if (stage === "VERIFIED_READY") {
+        return (
+          <Badge className="bg-indigo-50 text-indigo-800 border-indigo-200 text-[11px] font-semibold gap-1">
+            <CheckCircle2 className="size-3 text-indigo-600" /> Verified · Ready to Endorse
+          </Badge>
+        );
+      }
+      if (stage === "PENDING_AUDIT") {
+        return (
+          <Badge className="bg-amber-50 text-amber-900 border-amber-200 text-[11px] font-semibold gap-1">
+            Submitted · Awaiting Audit
+          </Badge>
+        );
+      }
+      if (stage === "ENDORSED") {
+        return (
+          <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[11px] font-semibold gap-1">
+            <CheckCircle2 className="size-3" /> {item.requirement_type === "ENROLLMENT" ? "Endorsed to Grantor" : "Verified"}
+          </Badge>
+        );
+      }
+      return (
+        <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[11px] font-semibold gap-1">
+          <CheckCircle2 className="size-3" /> Submitted
+        </Badge>
+      );
+    }
+    case "CURRENTLY_ENROLLED":
+      return (
+        <Badge className="bg-sky-50 text-sky-800 border-sky-200 text-[11px] font-semibold">
+          Currently Enrolled
+        </Badge>
+      );
+    case "EXEMPT":
+      return (
+        <Badge className="bg-slate-100 text-slate-700 border-slate-200 text-[11px] font-semibold">
+          Exempt
+        </Badge>
+      );
+    default:
+      return (
+        <Badge variant="outline" className="border-line text-muted-foreground text-[11px]">
+          Not Applicable
+        </Badge>
+      );
+  }
+}

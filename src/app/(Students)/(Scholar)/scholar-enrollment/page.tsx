@@ -65,7 +65,8 @@ export default function ScholarEnrollmentPage() {
 
   const isDraft = status === "DRAFT";
   const isApproved = status === "APPROVED";
-  const isPending = status === "PENDING_REVIEW";
+  const isVerified = status === "VERIFIED";
+  const isPending = status === "PENDING_REVIEW" || isVerified;
   const hasAlreadySubmitted = isApproved || isPending;
   const isUploading = isUploadingCor || isUploadingSoa || isUploadingConsolidated;
   const hasUploadedCredentials =

@@ -15,6 +15,24 @@ export type DeadlineComplianceStatus =
   | "EXEMPT"
   | "NOT_APPLICABLE";
 
+export interface DeadlineSummaryStats {
+  total_in_scope: number;
+  covered_count: number;
+  submitted_count: number;
+  currently_enrolled_count: number;
+  pending_audit_count?: number;
+  verified_ready_count?: number;
+  endorsed_count?: number;
+  verified_total_amount?: number;
+  missing_count: number;
+  overdue_count: number;
+  needs_action_count: number;
+  upcoming_count: number;
+  exempt_count: number;
+  not_applicable_count: number;
+  contacted_count: number;
+}
+
 export interface SubmissionDeadline {
   deadline_id: number;
   requirement_type: DeadlineRequirementType;
@@ -36,6 +54,7 @@ export interface SubmissionDeadline {
   created_by_name?: string | null;
   created_at: string;
   updated_at: string;
+  summary?: DeadlineSummaryStats;
 }
 
 export interface CreateDeadlineInput {
@@ -70,6 +89,26 @@ export interface DeadlineFollowUpSummary {
   created_at: string;
 }
 
+export type DeadlineSubmissionStage =
+  | "PENDING_AUDIT"
+  | "VERIFIED_READY"
+  | "ENDORSED"
+  | "NEEDS_REVISION"
+  | "REJECTED";
+
+export interface DeadlineSubmissionInfo {
+  kind: "ENROLLMENT" | "GRADES";
+  enrollment_id?: number | null;
+  grade_report_id?: number | null;
+  grade_document_id?: number | null;
+  raw_status: string;
+  review_stage: DeadlineSubmissionStage;
+  total_assessment?: number | null;
+  total_units?: number | null;
+  audit_flags_count?: number;
+  submitted_at?: string | null;
+}
+
 export interface DeadlineComplianceItem {
   row_key: string;
   deadline_id: number;
@@ -83,6 +122,7 @@ export interface DeadlineComplianceItem {
   status_detail: string;
   days_remaining: number;
   days_overdue: number;
+  submission?: DeadlineSubmissionInfo | null;
   scholar: {
     profile_id: number;
     user_id: number;
@@ -114,6 +154,10 @@ export interface DeadlineComplianceResponse {
     total_entries: number;
     submitted_count: number;
     currently_enrolled_count?: number;
+    pending_audit_count?: number;
+    verified_ready_count?: number;
+    endorsed_count?: number;
+    verified_total_amount?: number;
     missing_count: number;
     overdue_count: number;
     needs_action_count: number;
@@ -122,6 +166,17 @@ export interface DeadlineComplianceResponse {
     not_applicable_count: number;
     contacted_count: number;
   };
+  items: DeadlineComplianceItem[];
+}
+
+export interface DeadlineDetailComplianceResponse {
+  deadline: SubmissionDeadline;
+  overridden_schools: Array<{
+    deadline_id: number;
+    school_id: number;
+    school_name: string;
+  }>;
+  summary: DeadlineSummaryStats;
   items: DeadlineComplianceItem[];
 }
 
@@ -155,12 +210,14 @@ export function listDeadlines(params?: {
   semester?: string;
   requirement_type?: string;
   only_active?: boolean;
+  include_summary?: boolean;
 }) {
   const qs = new URLSearchParams();
   if (params?.academic_year) qs.set("academic_year", params.academic_year);
   if (params?.semester) qs.set("semester", params.semester);
   if (params?.requirement_type) qs.set("requirement_type", params.requirement_type);
   if (params?.only_active) qs.set("only_active", "true");
+  if (params?.include_summary) qs.set("include_summary", "true");
   const str = qs.toString();
   return apiGet<SubmissionDeadline[]>(`${B}${str ? `?${str}` : ""}`);
 }
@@ -196,6 +253,22 @@ export function getDeadlineCompliance(params?: {
   if (params?.search) qs.set("search", params.search);
   const str = qs.toString();
   return apiGet<DeadlineComplianceResponse>(`${B}/compliance${str ? `?${str}` : ""}`);
+}
+
+export function getDeadlineDetailCompliance(
+  deadlineId: number,
+  params?: {
+    status?: string;
+    school_id?: number;
+    search?: string;
+  },
+) {
+  const qs = new URLSearchParams();
+  if (params?.status && params.status !== "ALL") qs.set("status", params.status);
+  if (params?.school_id) qs.set("school_id", String(params.school_id));
+  if (params?.search) qs.set("search", params.search);
+  const str = qs.toString();
+  return apiGet<DeadlineDetailComplianceResponse>(`${B}/${deadlineId}/compliance${str ? `?${str}` : ""}`);
 }
 
 export function sendDeadlineFollowUp(data: {

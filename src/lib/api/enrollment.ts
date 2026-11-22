@@ -96,7 +96,7 @@ export interface TermEnrollment {
   total_units: number;
   total_assessment: number;
   assessment_date?: string | null;
-  status: "PENDING_REVIEW" | "APPROVED" | "CHANGES_REQUESTED" | "REJECTED" | string;
+  status: "PENDING_REVIEW" | "VERIFIED" | "APPROVED" | "CHANGES_REQUESTED" | "REJECTED" | string;
   audit_flags?: string[] | null;
   enrolled_subjects?: EnrolledSubjectItem[] | null;
   billing_breakdown?: BillingBreakdown | null;
@@ -358,11 +358,11 @@ export async function getCoordinatorEnrollmentDetails(enrollmentId: number): Pro
   return apiGet<TermEnrollment>(`${E}/coordinator/${enrollmentId}`);
 }
 
-// 9. Coordinator: Review enrollment (Approve / Request Changes / Reject)
+// 9. Coordinator: Review enrollment (Verify / Approve / Request Changes / Reject)
 export async function reviewCoordinatorEnrollment(
   enrollmentId: number,
   payload: {
-    action: "APPROVE" | "REQUEST_CHANGES" | "REJECT";
+    action: "VERIFY" | "APPROVE" | "REQUEST_CHANGES" | "REJECT";
     coordinator_notes?: string;
     approved_amount?: number;
     adjusted_subjects?: EnrolledSubjectItem[];
@@ -372,6 +372,26 @@ export async function reviewCoordinatorEnrollment(
     `${E}/coordinator/${enrollmentId}/review`,
     payload,
   );
+}
+
+// 9b. Coordinator: Batch endorse verified enrollments to Grantor
+export async function batchEndorseCoordinatorEnrollments(payload: {
+  enrollment_ids: number[];
+  coordinator_notes?: string;
+}): Promise<{
+  message: string;
+  endorsed_count: number;
+  total_amount: number;
+  enrollments: TermEnrollment[];
+  disbursements: Record<string, unknown>[];
+}> {
+  return apiPost<{
+    message: string;
+    endorsed_count: number;
+    total_amount: number;
+    enrollments: TermEnrollment[];
+    disbursements: Record<string, unknown>[];
+  }>(`${E}/coordinator/batch-endorse`, payload);
 }
 
 // 10. Grantor: Authorize and release disbursement for approved enrollment

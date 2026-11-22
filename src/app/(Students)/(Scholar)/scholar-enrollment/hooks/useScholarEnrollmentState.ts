@@ -155,6 +155,7 @@ export function useScholarEnrollmentState() {
     const handleAppealUpdate = () => {
       fetchState();
     };
+    socket.on("enrollment:verified", handleUpdate);
     socket.on("enrollment:approved", handleUpdate);
     socket.on("enrollment:changes_requested", handleUpdate);
     socket.on("enrollment:rejected", handleUpdate);
@@ -166,6 +167,7 @@ export function useScholarEnrollmentState() {
     socket.on("academic_change:reviewed", handleAppealUpdate);
     socket.on("baseline:frozen", handleAppealUpdate);
     return () => {
+      socket.off("enrollment:verified", handleUpdate);
       socket.off("enrollment:approved", handleUpdate);
       socket.off("enrollment:changes_requested", handleUpdate);
       socket.off("enrollment:rejected", handleUpdate);
@@ -485,6 +487,7 @@ export function useScholarEnrollmentState() {
   const isReadOnly =
     isAcademicLocked ||
     enrollmentState?.enrollment?.status === "APPROVED" ||
+    enrollmentState?.enrollment?.status === "VERIFIED" ||
     enrollmentState?.enrollment?.status === "PENDING_REVIEW";
   const status = enrollmentState?.enrollment?.status || "NOT_SUBMITTED";
 
