@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ScholarOperationalItem } from "@/lib/api/analytics";
+import { formatYearLevelLabel } from "@/lib/validation";
 
 interface ScholarStatusRosterTableProps {
   scholars: ScholarOperationalItem[];
@@ -252,11 +253,11 @@ export function ScholarStatusRosterTable({
                       {s.isGraduating ? (
                         <Badge className="bg-emerald-100 text-emerald-800 border-none font-bold text-[10px] gap-1">
                           <GraduationCap className="size-3" />
-                          <span>4th Yr (Graduating)</span>
+                          <span>{formatYearLevelLabel(s.yearLevel)}</span>
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="text-[10px] font-semibold border-line text-muted-foreground">
-                          Year {s.yearLevel}
+                          {formatYearLevelLabel(s.yearLevel)}
                         </Badge>
                       )}
                     </TableCell>

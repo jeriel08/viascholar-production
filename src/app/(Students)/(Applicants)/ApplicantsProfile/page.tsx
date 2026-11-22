@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api";
 import { type Application, getMyApplication } from "@/lib/api/applications";
 import { formatPersonName, updateMe, uploadAvatar, uploadBanner } from "@/lib/api/auth";
 import { getMyDocuments, type ScholarDocument } from "@/lib/api/documents";
+import { formatYearLevelLabel } from "@/lib/validation";
 import { EditApplicantProfileDrawer, type EditApplicantProfileValues } from "../components/EditApplicantProfileDrawer";
 import { ProfileBanner } from "./components/ProfileBanner";
 import { ProfileBioCard } from "./components/ProfileBioCard";
@@ -161,7 +162,7 @@ export default function ApplicantsProfilePage() {
   );
   const displayInitials = ((user.first_name?.[0] ?? "") + (user.last_name?.[0] ?? "")).toUpperCase() || "?";
   const courseAndYear = scholarProfile?.course_of_study
-    ? `${scholarProfile.course_of_study}${scholarProfile.current_year_level ? ` · Year ${scholarProfile.current_year_level}` : ""}`
+    ? `${scholarProfile.course_of_study}${scholarProfile.current_year_level ? ` · ${formatYearLevelLabel(scholarProfile.current_year_level)}` : ""}`
     : "Applicant";
 
   return (

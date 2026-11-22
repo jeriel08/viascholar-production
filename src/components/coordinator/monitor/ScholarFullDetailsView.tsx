@@ -43,6 +43,7 @@ import {
   type ScholarDetailDocument,
 } from "@/lib/api/baseline";
 import { type DocumentStatus, type ScholarDocument, staffVerifyDocument } from "@/lib/api/documents";
+import { formatYearLevelLabel } from "@/lib/validation";
 
 interface ScholarFullDetailsViewProps {
   scholarProfileId: number;
@@ -360,7 +361,7 @@ export function ScholarFullDetailsView({
                 </div>
                 <p className="text-sm text-muted-foreground mt-0.5">
                   {profile.course_of_study || "Course not specified"}
-                  {profile.current_year_level ? ` · Year ${profile.current_year_level}` : ""}
+                  {profile.current_year_level ? ` · ${formatYearLevelLabel(profile.current_year_level)}` : ""}
                   {profile.school_name ? ` · ${profile.school_name}` : ""}
                 </p>
               </div>
@@ -953,7 +954,7 @@ export function ScholarFullDetailsView({
                       >
                         <div>
                           <div className="font-semibold text-sm">
-                            AY {enr.academic_year} · {enr.semester} (Year {enr.year_level})
+                            AY {enr.academic_year} · {enr.semester} ({formatYearLevelLabel(enr.year_level)})
                           </div>
                           <div className="text-xs text-muted-foreground">
                             {enr.total_units} units · Assessment: {formatCurrency(enr.total_assessment)}

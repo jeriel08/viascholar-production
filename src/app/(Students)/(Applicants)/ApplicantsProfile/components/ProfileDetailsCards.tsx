@@ -2,6 +2,7 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { formatPersonName, type User } from "@/lib/api/auth";
+import { formatYearLevelLabel } from "@/lib/validation";
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
@@ -55,7 +56,7 @@ export function ProfileDetailsCards({ user }: ProfileDetailsCardsProps) {
             <InfoRow label="Program" value={scholarProfile?.course_of_study || "Not specified"} />
             <InfoRow
               label="Year Level"
-              value={scholarProfile?.current_year_level ? `Year ${scholarProfile.current_year_level}` : "Not specified"}
+              value={scholarProfile?.current_year_level ? formatYearLevelLabel(scholarProfile.current_year_level) : "Not specified"}
             />
             <InfoRow label="Student Number" value={scholarProfile?.student_number || "Not specified"} />
             <InfoRow label="Relative in Company" value={scholarProfile?.relative_employee || "None"} />

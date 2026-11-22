@@ -263,27 +263,35 @@ export function AcademicAnalyticsCard({
               </span>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 pt-1 text-center">
-              {data.yearLevelBreakdown.map((item) => (
-                <div
-                  key={item.yearLevel}
-                  className={`p-2 rounded-lg border space-y-0.5 ${
-                    item.yearLevel === 4
-                      ? "border-emerald-300 bg-emerald-50/50"
-                      : "border-line/60 bg-[#FAF8F5]/60"
-                  }`}
-                >
-                  <p className="text-[10px] font-bold text-[#14213a] truncate">{item.label}</p>
-                  <p
-                    className={`text-base font-black ${
-                      item.yearLevel === 4 ? "text-[#0a4f42]" : "text-[#14213a]"
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-center">
+              {data.yearLevelBreakdown.map((item) => {
+                const isSeniorOrAdvanced = item.yearLevel >= 4 && item.count > 0;
+                return (
+                  <div
+                    key={item.yearLevel}
+                    className={`p-2 rounded-lg border space-y-0.5 ${
+                      isSeniorOrAdvanced
+                        ? "border-emerald-300 bg-emerald-50/50"
+                        : "border-line/60 bg-[#FAF8F5]/60"
                     }`}
                   >
-                    {item.count}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground">{item.pct}%</p>
-                </div>
-              ))}
+                    <p
+                      className="text-[10px] font-bold text-[#14213a] leading-tight truncate"
+                      title={item.label}
+                    >
+                      {item.label}
+                    </p>
+                    <p
+                      className={`text-base font-black ${
+                        isSeniorOrAdvanced ? "text-[#0a4f42]" : "text-[#14213a]"
+                      }`}
+                    >
+                      {item.count}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">{item.pct}%</p>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

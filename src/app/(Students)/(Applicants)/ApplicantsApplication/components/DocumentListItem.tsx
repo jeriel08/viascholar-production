@@ -80,7 +80,7 @@ export function DocumentListItem({
           <span className="leading-relaxed">
             {doc.rejection_reason ||
               (currentYearLevel >= 2
-                ? "High School Form 138 / Form 9 is not accepted for Year 2–4 applicants. Please remove this and upload your College Transcript of Records (TOR)."
+                ? "High School Form 138 / Form 9 is not accepted for 2nd Year and above applicants. Please remove this and upload your College Transcript of Records (TOR)."
                 : "College TOR is not accepted for 1st-year applicants. Please remove this and upload your Senior High School Form 138 or Form 9.")}
           </span>
         </div>

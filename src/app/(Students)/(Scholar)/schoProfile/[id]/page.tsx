@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ApiError } from "@/lib/api";
 import { formatPersonName, getPublicScholarProfile, type PublicScholarProfile } from "@/lib/api/auth";
+import { formatYearLevelLabel } from "@/lib/validation";
 import { ScholarProfileSkeleton } from "../components/ScholarProfileSkeleton";
 
 type LoadState =
@@ -328,7 +329,7 @@ export default function ScholarPublicProfilePage() {
                 <PublicInfoRow
                   icon={UserCheck}
                   label="Year Level"
-                  value={profile.current_year_level ? `Year ${profile.current_year_level}` : "Not specified"}
+                  value={profile.current_year_level ? formatYearLevelLabel(profile.current_year_level) : "Not specified"}
                 />
                 <PublicInfoRow
                   icon={Award}

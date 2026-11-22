@@ -3,6 +3,7 @@
 import { Award, CheckCircle2, FileText, School } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import type { User } from "@/lib/api/auth";
+import { formatYearLevelLabel } from "@/lib/validation";
 
 interface ScholarStatsProps {
   user: User;
@@ -37,7 +38,7 @@ export function ScholarStats({ user, documentsCount }: ScholarStatsProps) {
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Curriculum Level</p>
             <p className="text-sm font-bold text-navy truncate mt-0.5">
-              Year {scholar?.current_year_level || 1} Undergraduate
+              {formatYearLevelLabel(scholar?.current_year_level ?? 1)}
             </p>
             <p className="text-[11px] text-muted-foreground truncate">{scholar?.course_of_study || "Degree Track"}</p>
           </div>

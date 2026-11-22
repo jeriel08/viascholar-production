@@ -1,6 +1,6 @@
 import type { Application, ApplicationStatus } from "@/lib/api/applications";
 import type { DocumentStatus, ScholarDocument } from "@/lib/api/documents";
-import { type ApplicationFormValues, applicationSchema } from "@/lib/validation";
+import { type ApplicationFormValues, applicationSchema, formatYearLevelLabel } from "@/lib/validation";
 
 export type WizardStep = 1 | 2 | 3;
 
@@ -67,18 +67,19 @@ export function formatDateTime(iso: string): string {
 
 export function getRequiredDocumentInfo(yearLevel: number = 1) {
   if (yearLevel >= 2) {
+    const yearLabel = formatYearLevelLabel(yearLevel);
     return {
       type: "TOR",
       shortLabel: "Transcript of Records (TOR)",
       badge: "College Transcript of Records (TOR)",
       title: "Official College Transcript of Records (TOR)",
-      requirementTitle: `Year ${yearLevel} Requirement: Transcript of Records (TOR)`,
+      requirementTitle: `${yearLabel} Requirement: Transcript of Records (TOR)`,
       description:
-        "Students in Year 2 to 4+ are required to submit an official College Transcript of Records (TOR). High school report cards (Form 138 / Form 9) are not accepted.",
+        "Students in 2nd Year and above are required to submit an official College Transcript of Records (TOR). High school report cards (Form 138 / Form 9) are not accepted.",
       uploadPrompt:
         "Upload your official College Transcript of Records (TOR). Single or multi-page PDFs and images are supported.",
       uploadButtonLabel: "Upload Transcript of Records (TOR)",
-      mismatchMessage: `Students in Year ${yearLevel} (2nd to 4th year) are required to submit an official College Transcript of Records (TOR). High School Form 138 / Form 9 cannot be accepted. Please remove this document and upload your official TOR.`,
+      mismatchMessage: `${yearLabel} applicants (2nd Year and above) are required to submit an official College Transcript of Records (TOR). High School Form 138 / Form 9 cannot be accepted. Please remove this document and upload your official TOR.`,
     };
   }
 

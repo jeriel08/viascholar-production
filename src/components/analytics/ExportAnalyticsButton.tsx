@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { AnalyticsSummaryResponse } from "@/lib/api/analytics";
+import { formatYearLevelLabel } from "@/lib/validation";
 
 interface ExportAnalyticsButtonProps {
   data: AnalyticsSummaryResponse | null;
@@ -80,7 +81,7 @@ export function ExportAnalyticsButton({ data, userRole, termLabel }: ExportAnaly
         );
         data.scholars.forEach((s) => {
           rows.push(
-            `"${s.name}","${s.email}","${s.school}","${s.course}","${s.track}","Year ${s.yearLevel}","${s.isGraduating ? "YES" : "NO"}","${s.enrollmentStatus}","${s.gradeStatus}","${s.gwa > 0 ? s.gwa.toFixed(2) : "N/A"}","${s.disbursementStatus}","${s.disbursedAmount}","${s.assessmentAmount}"`,
+            `"${s.name}","${s.email}","${s.school}","${s.course}","${s.track}","${formatYearLevelLabel(s.yearLevel)}","${s.isGraduating ? "YES" : "NO"}","${s.enrollmentStatus}","${s.gradeStatus}","${s.gwa > 0 ? s.gwa.toFixed(2) : "N/A"}","${s.disbursementStatus}","${s.disbursedAmount}","${s.assessmentAmount}"`,
           );
         });
       }

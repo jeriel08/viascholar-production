@@ -1,5 +1,6 @@
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import type { ScholarDocument } from "@/lib/api/documents";
+import { formatYearLevelLabel } from "@/lib/validation";
 
 interface DocumentStatusBannerProps {
   shouldShowUploadCard: boolean;
@@ -21,7 +22,7 @@ export function DocumentStatusBanner({
           <p className="mt-0.5 text-xs text-destructive/90">
             {mismatchedDoc.rejection_reason ||
               (currentYearLevel >= 2
-                ? `Students in Year ${currentYearLevel} (2nd to 4th year) are required to submit an official College Transcript of Records (TOR). Senior High School Form 138 / Form 9 cannot be accepted. Please remove this document and upload your official TOR.`
+                ? `${formatYearLevelLabel(currentYearLevel)} applicants (2nd Year and above) are required to submit an official College Transcript of Records (TOR). Senior High School Form 138 / Form 9 cannot be accepted. Please remove this document and upload your official TOR.`
                 : "1st-year applicants are only allowed to submit Senior High School Form 138 or Form 9 (SF9). College transcripts (TOR) cannot be accepted for 1st-year applications. Please remove this document and upload your high school report card.")}
           </p>
         </div>

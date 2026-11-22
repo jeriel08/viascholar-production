@@ -4,6 +4,7 @@ import { Building2, GraduationCap, Mail, MapPin, Phone, School, UserCheck, User 
 import type React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatPersonName, type User } from "@/lib/api/auth";
+import { formatYearLevelLabel } from "@/lib/validation";
 
 function InfoRow({
   icon: Icon,
@@ -67,7 +68,7 @@ export function ScholarDetailsCards({ user }: ScholarDetailsCardsProps) {
             <InfoRow
               icon={UserCheck}
               label="Year Level"
-              value={scholar?.current_year_level ? `Year ${scholar.current_year_level} Undergraduate` : "Not specified"}
+              value={scholar?.current_year_level ? formatYearLevelLabel(scholar.current_year_level) : "Not specified"}
             />
             <InfoRow icon={Building2} label="Student ID Number" value={scholar?.student_number || "Not specified"} />
           </div>

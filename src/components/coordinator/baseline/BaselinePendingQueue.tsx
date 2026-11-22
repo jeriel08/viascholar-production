@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { PendingBaselineItem } from "@/lib/api/baseline";
+import { formatYearLevelLabel } from "@/lib/validation";
 
 interface BaselinePendingQueueProps {
   items: PendingBaselineItem[];
@@ -178,7 +179,9 @@ export function BaselinePendingQueue({
                           <TableCell className="py-4 text-center!">
                             <p className="text-xs font-medium text-navy/80">{item.course_of_study || "—"}</p>
                             {item.current_year_level && (
-                              <p className="mt-0.5 text-[10px] text-[#9a9a94]">Year {item.current_year_level}</p>
+                              <p className="mt-0.5 text-[10px] text-[#9a9a94]">
+                                {formatYearLevelLabel(item.current_year_level)}
+                              </p>
                             )}
                           </TableCell>
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ScholarProfileData } from "@/lib/api/scholar-dashboard";
+import { formatYearLevelLabel } from "@/lib/validation";
 
 interface ScholarDashboardHeaderProps {
   profile: ScholarProfileData;
@@ -16,7 +17,9 @@ export function ScholarDashboardHeader({ profile, onRefresh, isRefreshing }: Sch
   const _fullName = `${profile.first_name || ""} ${profile.last_name || ""}`.trim() || "Scholar";
   const school = profile.school_name || "Assigned Institution";
   const course = profile.course_of_study || "Degree Program";
-  const yearText = profile.current_year_level ? `Year ${profile.current_year_level}` : "Undergraduate";
+  const yearText = profile.current_year_level
+    ? formatYearLevelLabel(profile.current_year_level)
+    : "Undergraduate";
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-line/80 bg-linear-to-r from-white via-[#FAF8F5] to-white p-5 sm:p-6 shadow-xs">

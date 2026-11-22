@@ -99,8 +99,9 @@ export function formatYearLevel(level?: number | null): string {
   if (level === 3) return "3rd year";
   if (level === 4) return "4th year";
   if (level === 5) return "5th year";
-  if (level === 6) return "Masteral";
-  if (level === 7) return "Doctoral";
+  if (level === 6) return "6th year";
+  if (level === 7) return "Masteral";
+  if (level === 8) return "Doctoral";
   if (typeof level === "number") return `${level}th year`;
   return "—";
 }

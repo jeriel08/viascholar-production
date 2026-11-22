@@ -1,4 +1,5 @@
 import type { User as ApiUser } from "@/lib/api/auth";
+import { formatYearLevelLabel } from "@/lib/validation";
 
 export type StudentFilter = "All" | "Scholars" | "Applicants";
 
@@ -52,7 +53,7 @@ export function toStudentRow(u: ApiUser): StudentRow {
     degree: profile?.course_of_study || undefined,
     yearLevel:
       profile?.year_level || profile?.current_year_level
-        ? `Year ${profile?.year_level ?? profile?.current_year_level}`
+        ? formatYearLevelLabel(profile?.year_level ?? profile?.current_year_level)
         : undefined,
     gpa: (() => {
       const rawGpa = profile?.grade_reports?.[0]?.gpa ?? profile?.gpa;

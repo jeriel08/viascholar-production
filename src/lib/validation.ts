@@ -126,16 +126,23 @@ export const schoolSchema = z.object({
 
 export type SchoolFormValues = z.infer<typeof schoolSchema>;
 
-// Academic year level options (1 to 5: College, 6: Masteral, 7: Doctoral)
+// Academic year level options (1 to 6: College/Doctor, 7: Masteral, 8: Doctoral)
 export const YEAR_LEVEL_OPTIONS = [
   { value: "1", label: "1st Year" },
   { value: "2", label: "2nd Year" },
   { value: "3", label: "3rd Year" },
   { value: "4", label: "4th Year" },
   { value: "5", label: "5th Year" },
-  { value: "6", label: "Masteral" },
-  { value: "7", label: "Doctoral" },
+  { value: "6", label: "6th Year" },
+  { value: "7", label: "Masteral" },
+  { value: "8", label: "Doctoral" },
 ] as const;
+
+export function formatYearLevelLabel(level?: number | null): string {
+  if (level == null) return "—";
+  const match = YEAR_LEVEL_OPTIONS.find((opt) => Number(opt.value) === level);
+  return match ? match.label : `Year ${level}`;
+}
 
 // Scholarship application form (mirrors CreateApplicationDto on the backend).
 export const applicationSchema = z.object({

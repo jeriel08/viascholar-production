@@ -8,6 +8,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { type GradeItem, retryDocumentOcr } from "@/lib/api/documents";
+import { formatYearLevelLabel } from "@/lib/validation";
 import { isInvalidOrMismatchedDoc } from "../wizard-helpers";
 import { DialogFooterBar } from "./DialogFooterBar";
 import { DialogHeaderBar } from "./DialogHeaderBar";
@@ -260,7 +261,7 @@ export function DocumentReviewDialog({
               <p className="mt-1.5 text-xs leading-relaxed text-destructive/90">
                 {doc.rejection_reason ||
                   (currentYearLevel && currentYearLevel >= 2
-                    ? `Students in Year ${currentYearLevel} (2nd to 4th year) are required to submit an official College Transcript of Records (TOR). High School Form 138 / Form 9 cannot be confirmed for your application. Please close this dialog, remove this document, and upload your official TOR.`
+                    ? `${formatYearLevelLabel(currentYearLevel)} applicants (2nd Year and above) are required to submit an official College Transcript of Records (TOR). High School Form 138 / Form 9 cannot be confirmed for your application. Please close this dialog, remove this document, and upload your official TOR.`
                     : "1st-year applicants are only allowed to submit Senior High School Form 138 or Form 9 (SF9). College transcripts (TOR) cannot be confirmed for 1st-year applications. Please close this dialog, remove this document, and upload your high school report card.")}
               </p>
             </div>
