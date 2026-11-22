@@ -68,25 +68,30 @@ export function ScholarDeadlinesBanner({
 
     const isOverdue = match.status === "OVERDUE";
     const isSubmitted = match.status === "SUBMITTED";
+    const isOnHold = match.status === "ON_HOLD";
 
     return (
       <div
         className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border px-4 py-3 text-xs shadow-2xs ${
-          isSubmitted
-            ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
-            : isOverdue
-              ? "border-rose-300 bg-rose-50/80 text-rose-950"
-              : "border-[#f1b71e]/45 bg-[#fceec4]/35 text-[#705009]"
+          isOnHold
+            ? "border-violet-200 bg-violet-50/75 text-violet-950"
+            : isSubmitted
+              ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+              : isOverdue
+                ? "border-rose-300 bg-rose-50/80 text-rose-950"
+                : "border-[#f1b71e]/45 bg-[#fceec4]/35 text-[#705009]"
         }`}
       >
         <div className="flex items-start sm:items-center gap-2.5 min-w-0">
           <div
             className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${
-              isSubmitted
-                ? "bg-emerald-100 text-emerald-700"
-                : isOverdue
-                  ? "bg-rose-100 text-rose-700"
-                  : "bg-[#f1b71e]/25 text-[#8a6410]"
+              isOnHold
+                ? "bg-violet-100 text-violet-700"
+                : isSubmitted
+                  ? "bg-emerald-100 text-emerald-700"
+                  : isOverdue
+                    ? "bg-rose-100 text-rose-700"
+                    : "bg-[#f1b71e]/25 text-[#8a6410]"
             }`}
           >
             <CalendarClock className="size-4" />
@@ -105,7 +110,7 @@ export function ScholarDeadlinesBanner({
           </div>
         </div>
 
-        {!isSubmitted && (
+        {!isSubmitted && !isOnHold && (
           <Button
             asChild
             size="sm"

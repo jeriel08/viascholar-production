@@ -114,6 +114,8 @@ export function DeadlinesWorkspace() {
   useSocketEvent("enrollment:changes_requested", refreshAll);
   useSocketEvent("grade_report:submitted", refreshAll);
   useSocketEvent("grade_report:verified", refreshAll);
+  useSocketEvent("academic_change:requested", refreshAll);
+  useSocketEvent("academic_change:reviewed", refreshAll);
   useSocketEvent("settings:academic_term_updated", refreshAll);
 
   const handleToggleActive = async (d: SubmissionDeadline) => {

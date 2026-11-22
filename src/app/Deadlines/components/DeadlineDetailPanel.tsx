@@ -160,6 +160,15 @@ export function DeadlineDetailPanel({
         if (item.status === "NOT_APPLICABLE") return false;
       } else if (statusFilter === "MISSING_ALL") {
         if (!CONTACTABLE_STATUSES.has(item.status)) return false;
+      } else if (statusFilter === "SUBMITTED_LATE") {
+        if (
+          !(
+            item.status === "SUBMITTED" &&
+            (item.is_late || item.submission?.is_late)
+          )
+        ) {
+          return false;
+        }
       } else if (
         statusFilter === "PENDING_AUDIT" ||
         statusFilter === "VERIFIED_READY" ||
@@ -435,6 +444,11 @@ export function DeadlineDetailPanel({
               <span className="text-lg font-black text-navy">
                 {summary.covered_count}
               </span>
+              {(summary.on_hold_count ?? 0) > 0 && (
+                <span className="text-[10px] font-medium text-violet-700 block">
+                  {summary.on_hold_count} on hold / locked
+                </span>
+              )}
             </div>
             <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2 text-center">
               <span className="text-[10px] font-bold uppercase text-rose-700 block">
@@ -460,15 +474,21 @@ export function DeadlineDetailPanel({
                 {summary.submitted_count}
               </span>
               {(summary.verified_ready_count ?? 0) > 0 &&
-              deadline.requirement_type === "ENROLLMENT" ? (
-                <span className="text-[10px] font-medium text-indigo-700 block">
-                  {summary.verified_ready_count} ready to endorse
+                deadline.requirement_type === "ENROLLMENT" && (
+                  <span className="text-[10px] font-medium text-indigo-700 block">
+                    {summary.verified_ready_count} ready to endorse
+                  </span>
+                )}
+              {(summary.submitted_late_count ?? 0) > 0 && (
+                <span className="text-[10px] font-medium text-orange-700 block">
+                  {summary.submitted_late_count} submitted late
                 </span>
-              ) : summary.currently_enrolled_count > 0 ? (
+              )}
+              {summary.currently_enrolled_count > 0 && (
                 <span className="text-[10px] font-medium text-sky-700 block">
                   +{summary.currently_enrolled_count} currently enrolled
                 </span>
-              ) : null}
+              )}
             </div>
             <div className="rounded-xl border border-line bg-[#FAF9F7] px-3 py-2 text-center col-span-2 sm:col-span-1">
               <span className="text-[10px] font-bold uppercase text-muted-foreground block">
@@ -626,7 +646,9 @@ export function DeadlineDetailPanel({
                 <SelectItem value="CURRENTLY_ENROLLED">
                   Currently Enrolled
                 </SelectItem>
+                <SelectItem value="ON_HOLD">On Hold / Locked</SelectItem>
                 <SelectItem value="SUBMITTED">Submitted</SelectItem>
+                <SelectItem value="SUBMITTED_LATE">Submitted Late</SelectItem>
                 <SelectItem value="EXEMPT">Exempt</SelectItem>
                 <SelectItem value="NOT_APPLICABLE">
                   Not Applicable ({summary.not_applicable_count})
@@ -745,6 +767,19 @@ export function DeadlineDetailPanel({
                           <div className="text-[11px] text-muted-foreground">
                             {item.status_detail}
                           </div>
+                          {item.status === "SUBMITTED" &&
+                            item.submission?.submitted_at && (
+                              <div className="text-[11px] text-muted-foreground">
+                                Submitted{" "}
+                                {new Date(
+                                  item.submission.submitted_at,
+                                ).toLocaleDateString("en-PH", {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                })}
+                              </div>
+                            )}
                           {deadline.requirement_type === "ENROLLMENT" &&
                             item.submission?.total_assessment !== null &&
                             item.submission?.total_assessment !== undefined && (
@@ -900,6 +935,7 @@ export function DeadlineDetailPanel({
                           ) : (
                             item.status !== "SUBMITTED" &&
                             item.status !== "CURRENTLY_ENROLLED" &&
+                            item.status !== "ON_HOLD" &&
                             item.status !== "NOT_APPLICABLE" && (
                               <Button
                                 type="button"

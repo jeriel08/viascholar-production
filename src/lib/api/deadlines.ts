@@ -8,6 +8,7 @@ export type DeadlineRequirementType = "ENROLLMENT" | "GRADES";
 export type DeadlineComplianceStatus =
   | "SUBMITTED"
   | "CURRENTLY_ENROLLED"
+  | "ON_HOLD"
   | "NEEDS_ACTION"
   | "UPCOMING"
   | "NOT_SUBMITTED"
@@ -15,11 +16,26 @@ export type DeadlineComplianceStatus =
   | "EXEMPT"
   | "NOT_APPLICABLE";
 
+export type DeadlineLockReason =
+  | "APPEAL_REQUIRED"
+  | "APPEAL_PENDING"
+  | "DISCONTINUED"
+  | "ACADEMIC_SHIFT_IN_PROGRESS"
+  | "SHIFT_REQUEST_PENDING";
+
+export interface DeadlineLockInfo {
+  reason: DeadlineLockReason;
+  label: string;
+  detail: string;
+}
+
 export interface DeadlineSummaryStats {
   total_in_scope: number;
   covered_count: number;
   submitted_count: number;
+  submitted_late_count?: number;
   currently_enrolled_count: number;
+  on_hold_count?: number;
   pending_audit_count?: number;
   verified_ready_count?: number;
   endorsed_count?: number;
@@ -107,6 +123,8 @@ export interface DeadlineSubmissionInfo {
   total_units?: number | null;
   audit_flags_count?: number;
   submitted_at?: string | null;
+  is_late?: boolean;
+  days_late?: number;
 }
 
 export interface DeadlineComplianceItem {
@@ -122,6 +140,9 @@ export interface DeadlineComplianceItem {
   status_detail: string;
   days_remaining: number;
   days_overdue: number;
+  is_late?: boolean;
+  days_late?: number;
+  lock?: DeadlineLockInfo | null;
   submission?: DeadlineSubmissionInfo | null;
   scholar: {
     profile_id: number;
@@ -153,7 +174,9 @@ export interface DeadlineComplianceResponse {
     total_scholars: number;
     total_entries: number;
     submitted_count: number;
+    submitted_late_count?: number;
     currently_enrolled_count?: number;
+    on_hold_count?: number;
     pending_audit_count?: number;
     verified_ready_count?: number;
     endorsed_count?: number;
@@ -197,6 +220,10 @@ export interface ScholarMyDeadlineItem {
   status_detail: string;
   days_remaining: number;
   days_overdue: number;
+  is_late?: boolean;
+  days_late?: number;
+  lock?: DeadlineLockInfo | null;
+  submission?: DeadlineSubmissionInfo | null;
 }
 
 export interface ScholarMyDeadlinesResponse {

@@ -222,6 +222,11 @@ export function DeadlinesListSidebar({
                         {s.currently_enrolled_count} ongoing
                       </span>
                     )}
+                    {(s.on_hold_count ?? 0) > 0 && (
+                      <span className="rounded-md bg-violet-100 px-1.5 py-0.5 font-semibold text-violet-800">
+                        {s.on_hold_count} on hold
+                      </span>
+                    )}
                     {(s.verified_ready_count ?? 0) > 0 && (
                       <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 font-semibold text-indigo-800">
                         {s.verified_ready_count} ready
@@ -235,6 +240,11 @@ export function DeadlinesListSidebar({
                     {s.submitted_count > 0 && (
                       <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 font-semibold text-emerald-800">
                         {s.submitted_count} submitted
+                      </span>
+                    )}
+                    {(s.submitted_late_count ?? 0) > 0 && (
+                      <span className="rounded-md bg-orange-100 px-1.5 py-0.5 font-semibold text-orange-800">
+                        {s.submitted_late_count} late
                       </span>
                     )}
                   </div>
