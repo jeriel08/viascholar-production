@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AcademicAnalyticsCard } from "@/components/analytics/AcademicAnalyticsCard";
 import { AiChartExplanationModal } from "@/components/analytics/AiChartExplanationModal";
+import { AnalyticsSkeleton } from "@/components/analytics/AnalyticsSkeleton";
 import { ExportAnalyticsButton } from "@/components/analytics/ExportAnalyticsButton";
 import { FinancialAnalyticsCard } from "@/components/analytics/FinancialAnalyticsCard";
 import { ScholarStatusRosterTable } from "@/components/analytics/ScholarStatusRosterTable";
@@ -40,7 +41,10 @@ export default function GrantAnalyticsPage() {
   const [aiExplanation, setAiExplanation] = useState<AiExplanationResponse | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
 
-  const fetchAnalytics = useCallback(async (sem?: string, ay?: string) => {
+  const fetchAnalytics = useCallback(async (sem?: string, ay?: string, silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       setError(null);
       const res = await getAnalyticsSummary({
@@ -70,17 +74,17 @@ export default function GrantAnalyticsPage() {
   }, [fetchAnalytics]);
 
   // Real-Time Socket Event Handlers (Automatic sync when records update)
-  useSocketEvent("disbursement:created", () => fetchAnalytics(selectedSemester, selectedAcademicYear));
-  useSocketEvent("disbursement:updated", () => fetchAnalytics(selectedSemester, selectedAcademicYear));
-  useSocketEvent("disbursement:authorized", () => fetchAnalytics(selectedSemester, selectedAcademicYear));
-  useSocketEvent("disbursement:or_submitted", () => fetchAnalytics(selectedSemester, selectedAcademicYear));
-  useSocketEvent("enrollment:approved", () => fetchAnalytics(selectedSemester, selectedAcademicYear));
-  useSocketEvent("enrollment:submitted_for_review", () => fetchAnalytics(selectedSemester, selectedAcademicYear));
-  useSocketEvent("enrollment:changes_requested", () => fetchAnalytics(selectedSemester, selectedAcademicYear));
-  useSocketEvent("enrollment:rejected", () => fetchAnalytics(selectedSemester, selectedAcademicYear));
-  useSocketEvent("document:verified", () => fetchAnalytics(selectedSemester, selectedAcademicYear));
-  useSocketEvent("scholar:archived", () => fetchAnalytics(selectedSemester, selectedAcademicYear));
-  useSocketEvent("scholar:restored", () => fetchAnalytics(selectedSemester, selectedAcademicYear));
+  useSocketEvent("disbursement:created", () => fetchAnalytics(selectedSemester, selectedAcademicYear, true));
+  useSocketEvent("disbursement:updated", () => fetchAnalytics(selectedSemester, selectedAcademicYear, true));
+  useSocketEvent("disbursement:authorized", () => fetchAnalytics(selectedSemester, selectedAcademicYear, true));
+  useSocketEvent("disbursement:or_submitted", () => fetchAnalytics(selectedSemester, selectedAcademicYear, true));
+  useSocketEvent("enrollment:approved", () => fetchAnalytics(selectedSemester, selectedAcademicYear, true));
+  useSocketEvent("enrollment:submitted_for_review", () => fetchAnalytics(selectedSemester, selectedAcademicYear, true));
+  useSocketEvent("enrollment:changes_requested", () => fetchAnalytics(selectedSemester, selectedAcademicYear, true));
+  useSocketEvent("enrollment:rejected", () => fetchAnalytics(selectedSemester, selectedAcademicYear, true));
+  useSocketEvent("document:verified", () => fetchAnalytics(selectedSemester, selectedAcademicYear, true));
+  useSocketEvent("scholar:archived", () => fetchAnalytics(selectedSemester, selectedAcademicYear, true));
+  useSocketEvent("scholar:restored", () => fetchAnalytics(selectedSemester, selectedAcademicYear, true));
 
   // Dynamic filter lists strictly from the database
   const availableYears = useMemo(() => {
@@ -170,7 +174,7 @@ export default function GrantAnalyticsPage() {
               <Select
                 value={selectedSemester}
                 onValueChange={handleSemesterChange}
-                disabled={availableSemesters.length === 0}
+                disabled={loading || availableSemesters.length === 0}
               >
                 <SelectTrigger className="h-8.5 min-w-32 max-w-44 rounded-xl border-line/80 bg-white text-xs font-semibold text-[#14213a] shadow-2xs">
                   <SelectValue placeholder={availableSemesters[0] || "Semester"} />
@@ -193,7 +197,7 @@ export default function GrantAnalyticsPage() {
               <Select
                 value={selectedAcademicYear}
                 onValueChange={handleYearChange}
-                disabled={availableYears.length === 0}
+                disabled={loading || availableYears.length === 0}
               >
                 <SelectTrigger className="h-8.5 w-28 sm:w-32 rounded-xl border-line/80 bg-white text-xs font-semibold text-[#14213a] shadow-2xs">
                   <SelectValue placeholder={availableYears[0] || "School Year"} />
@@ -216,14 +220,8 @@ export default function GrantAnalyticsPage() {
 
       {/* Main Content Area */}
       <main className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-        {loading && !data ? (
-          <div className="flex h-96 flex-col items-center justify-center gap-3 text-center">
-            <div className="size-9 animate-spin rounded-full border-3 border-[#0a4f42] border-t-transparent" />
-            <p className="text-xs font-bold text-[#14213a]">Loading analytics...</p>
-            <p className="text-[11px] text-muted-foreground">
-              Calculating scholarship funding, disbursed proportions, and academic progress.
-            </p>
-          </div>
+        {loading ? (
+          <AnalyticsSkeleton />
         ) : error && !data ? (
           <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-xs text-rose-800">
             <p className="font-bold">Failed to load analytics</p>
