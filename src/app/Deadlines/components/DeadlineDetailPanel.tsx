@@ -11,6 +11,7 @@ import {
   Info,
   Loader2,
   MessageSquare,
+  MoreHorizontal,
   Power,
   Search,
   Send,
@@ -39,7 +40,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -615,7 +624,7 @@ export function DeadlineDetailPanel({
                 value={scholarSearch}
                 onChange={(e) => setScholarSearch(e.target.value)}
                 placeholder="Search covered scholars..."
-                className="h-8.5 pl-8 text-xs bg-white"
+                className="h-9 pl-8 text-xs bg-white"
               />
             </div>
 
@@ -626,7 +635,7 @@ export function DeadlineDetailPanel({
                 setSelectedKeys(new Set());
               }}
             >
-              <SelectTrigger className="h-8.5 w-[215px] text-xs bg-white">
+              <SelectTrigger className="h-9! w-[215px] text-xs bg-white">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -676,7 +685,7 @@ export function DeadlineDetailPanel({
 
             {schoolNames.length > 1 && (
               <Select value={schoolFilter} onValueChange={setSchoolFilter}>
-                <SelectTrigger className="h-8.5 w-[190px] text-xs bg-white">
+                <SelectTrigger className="h-9! w-[190px] text-xs bg-white">
                   <SelectValue placeholder="All Schools" />
                 </SelectTrigger>
                 <SelectContent>
@@ -704,296 +713,327 @@ export function DeadlineDetailPanel({
               No scholars match the current filters for this deadline.
             </div>
           ) : (
-            <Table>
-              <TableHeader className="bg-[#FAF9F7]">
-                <TableRow>
-                  <TableHead className="w-10 text-center">
-                    <Checkbox
-                      checked={
-                        selectableItems.length > 0 &&
-                        selectedTargets.length === selectableItems.length
-                      }
-                      onCheckedChange={(v) => toggleSelectAll(v === true)}
-                      disabled={selectableItems.length === 0}
-                    />
-                  </TableHead>
-                  <TableHead className="text-xs font-bold text-navy">
-                    Scholar
-                  </TableHead>
-                  <TableHead className="text-xs font-bold text-navy">
-                    School &amp; Program
-                  </TableHead>
-                  <TableHead className="text-xs font-bold text-navy">
-                    Status
-                  </TableHead>
-                  <TableHead className="text-xs font-bold text-navy">
-                    Last Contacted
-                  </TableHead>
-                  <TableHead className="text-xs font-bold text-navy text-right">
-                    Actions
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredItems.map((item) => {
-                  const canContact = CONTACTABLE_STATUSES.has(item.status);
-                  const isSelected = selectedKeys.has(item.row_key);
-                  const convoId = item.last_follow_up?.conversation_id;
+            <ScrollArea className="w-full max-h-[560px] [&_[data-slot=table-container]]:overflow-visible">
+              <Table className="w-full">
+                <TableHeader className="bg-[#FAF9F7] sticky top-0 z-10">
+                  <TableRow>
+                    <TableHead className="w-10 text-center">
+                      <Checkbox
+                        checked={
+                          selectableItems.length > 0 &&
+                          selectedTargets.length === selectableItems.length
+                        }
+                        onCheckedChange={(v) => toggleSelectAll(v === true)}
+                        disabled={selectableItems.length === 0}
+                      />
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-navy">
+                      Scholar
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-navy">
+                      School &amp; Program
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-navy">
+                      Status
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-navy">
+                      Last Contacted
+                    </TableHead>
+                    <TableHead className="w-16 text-xs font-bold text-navy text-right">
+                      Actions
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredItems.map((item) => {
+                    const canContact = CONTACTABLE_STATUSES.has(item.status);
+                    const isSelected = selectedKeys.has(item.row_key);
+                    const convoId = item.last_follow_up?.conversation_id;
 
-                  return (
-                    <TableRow
-                      key={item.row_key}
-                      className="hover:bg-[#FAF9F7]/70"
-                    >
-                      <TableCell className="text-center">
-                        <Checkbox
-                          checked={isSelected}
-                          disabled={!canContact}
-                          onCheckedChange={(v) =>
-                            toggleRow(item.row_key, v === true)
-                          }
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-semibold text-xs text-navy">
-                          {item.scholar.name}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {item.scholar.email}
-                          {item.scholar.student_number
-                            ? ` · ${item.scholar.student_number}`
-                            : ""}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-xs font-medium text-navy">
-                          {item.scholar.school_name}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {item.scholar.course_of_study || "—"}
-                          {item.scholar.year_level
-                            ? ` · Year ${item.scholar.year_level}`
-                            : ""}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="space-y-1">
-                          <DeadlineStatusBadge item={item} />
-                          <div className="text-[11px] text-muted-foreground">
-                            {item.status_detail}
+                    const enrollmentDocId =
+                      deadline.requirement_type === "ENROLLMENT" &&
+                      typeof item.submission?.enrollment_id === "number"
+                        ? item.submission.enrollment_id
+                        : null;
+                    const gradeDocId =
+                      deadline.requirement_type === "GRADES" &&
+                      typeof item.submission?.grade_document_id === "number"
+                        ? item.submission.grade_document_id
+                        : null;
+                    const isPendingAudit =
+                      item.submission?.review_stage === "PENDING_AUDIT";
+
+                    const canExempt =
+                      item.status !== "EXEMPT" &&
+                      item.status !== "SUBMITTED" &&
+                      item.status !== "CURRENTLY_ENROLLED" &&
+                      item.status !== "ON_HOLD" &&
+                      item.status !== "NOT_APPLICABLE";
+                    const canUnexempt = item.status === "EXEMPT";
+
+                    const hasPrimaryActions =
+                      enrollmentDocId !== null ||
+                      gradeDocId !== null ||
+                      canContact ||
+                      Boolean(convoId);
+                    const hasExemptionAction = canExempt || canUnexempt;
+                    const hasAnyAction =
+                      hasPrimaryActions || hasExemptionAction;
+
+                    return (
+                      <TableRow
+                        key={item.row_key}
+                        className="hover:bg-[#FAF9F7]/70"
+                      >
+                        <TableCell className="w-10 text-center align-top pt-3">
+                          <Checkbox
+                            checked={isSelected}
+                            disabled={!canContact}
+                            onCheckedChange={(v) =>
+                              toggleRow(item.row_key, v === true)
+                            }
+                          />
+                        </TableCell>
+                        <TableCell className="whitespace-normal align-top min-w-[175px] max-w-[230px]">
+                          <div className="font-semibold text-xs text-navy break-words leading-snug">
+                            {item.scholar.name}
                           </div>
-                          {item.status === "NEEDS_ACTION" &&
-                            item.revision?.revision_due_date && (
-                              <div className="text-[11px] text-muted-foreground">
-                                Revision window:{" "}
-                                {new Date(
-                                  item.revision.revision_due_date,
-                                ).toLocaleDateString("en-PH", {
-                                  month: "short",
-                                  day: "numeric",
-                                  year: "numeric",
-                                })}
-                              </div>
-                            )}
-                          {item.status === "SUBMITTED" &&
-                            item.submission?.submitted_at && (
-                              <div className="text-[11px] text-muted-foreground">
-                                Submitted{" "}
-                                {new Date(
-                                  item.submission.submitted_at,
-                                ).toLocaleDateString("en-PH", {
-                                  month: "short",
-                                  day: "numeric",
-                                  year: "numeric",
-                                })}
-                              </div>
-                            )}
-                          {deadline.requirement_type === "ENROLLMENT" &&
-                            item.submission?.total_assessment !== null &&
-                            item.submission?.total_assessment !== undefined && (
-                              <div className="text-[11px] font-semibold text-navy">
-                                Assessment: ₱
-                                {Number(
-                                  item.submission.total_assessment,
-                                ).toLocaleString("en-PH", {
-                                  minimumFractionDigits: 2,
-                                  maximumFractionDigits: 2,
-                                })}
-                                {item.submission.total_units
-                                  ? ` · ${item.submission.total_units} units`
-                                  : ""}
-                              </div>
-                            )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {item.last_follow_up ? (
-                          <div className="text-[11px]">
-                            <span className="font-semibold text-navy inline-flex items-center gap-1 flex-wrap">
-                              <span>
-                                {item.follow_up_count}x ·{" "}
-                                {new Date(
-                                  item.last_follow_up.created_at,
-                                ).toLocaleDateString("en-PH", {
-                                  month: "short",
-                                  day: "numeric",
-                                })}
-                              </span>
-                              {item.last_follow_up.is_automated && (
-                                <span className="rounded bg-indigo-50 border border-indigo-200 px-1 py-0 text-[9px] font-bold uppercase text-indigo-700">
-                                  Auto
-                                </span>
+                          <div className="text-[11px] text-muted-foreground break-all leading-snug mt-0.5">
+                            {item.scholar.email}
+                            {item.scholar.student_number
+                              ? ` · ${item.scholar.student_number}`
+                              : ""}
+                          </div>
+                        </TableCell>
+                        <TableCell className="whitespace-normal align-top min-w-[165px] max-w-[225px]">
+                          <div className="text-xs font-medium text-navy break-words leading-snug">
+                            {item.scholar.school_name}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground break-words leading-snug mt-0.5">
+                            {item.scholar.course_of_study || "—"}
+                            {item.scholar.year_level
+                              ? ` · Year ${item.scholar.year_level}`
+                              : ""}
+                          </div>
+                        </TableCell>
+                        <TableCell className="whitespace-normal align-top min-w-[205px] max-w-[280px]">
+                          <div className="space-y-1">
+                            <DeadlineStatusBadge item={item} />
+                            <div className="text-[11px] text-muted-foreground break-words leading-snug">
+                              {item.status_detail}
+                            </div>
+                            {item.status === "NEEDS_ACTION" &&
+                              item.revision?.revision_due_date && (
+                                <div className="text-[11px] text-muted-foreground leading-snug">
+                                  Revision window:{" "}
+                                  {new Date(
+                                    item.revision.revision_due_date,
+                                  ).toLocaleDateString("en-PH", {
+                                    month: "short",
+                                    day: "numeric",
+                                    year: "numeric",
+                                  })}
+                                </div>
                               )}
-                            </span>
-                            <span className="text-muted-foreground block">
-                              {item.last_follow_up.channels.length > 0
-                                ? item.last_follow_up.channels.join(", ")
-                                : "Reminder"}
-                            </span>
+                            {item.status === "SUBMITTED" &&
+                              item.submission?.submitted_at && (
+                                <div className="text-[11px] text-muted-foreground leading-snug">
+                                  Submitted{" "}
+                                  {new Date(
+                                    item.submission.submitted_at,
+                                  ).toLocaleDateString("en-PH", {
+                                    month: "short",
+                                    day: "numeric",
+                                    year: "numeric",
+                                  })}
+                                </div>
+                              )}
+                            {deadline.requirement_type === "ENROLLMENT" &&
+                              item.submission?.total_assessment !== null &&
+                              item.submission?.total_assessment !==
+                                undefined && (
+                                <div className="text-[11px] font-semibold text-navy leading-snug">
+                                  Assessment: ₱
+                                  {Number(
+                                    item.submission.total_assessment,
+                                  ).toLocaleString("en-PH", {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                  {item.submission.total_units
+                                    ? ` · ${item.submission.total_units} units`
+                                    : ""}
+                                </div>
+                              )}
                           </div>
-                        ) : (
-                          <span className="text-[11px] text-muted-foreground">
-                            Not yet contacted
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
-                          {deadline.requirement_type === "ENROLLMENT" &&
-                            typeof item.submission?.enrollment_id === "number" &&
-                            (() => {
-                              const enrollmentId = item.submission.enrollment_id;
-                              const isPendingAudit =
-                                item.submission?.review_stage === "PENDING_AUDIT";
-                              return (
-                                <Button
-                                  type="button"
-                                  variant={isPendingAudit ? "default" : "outline"}
-                                  size="sm"
-                                  onClick={() => setAuditEnrollmentId(enrollmentId)}
-                                  className={
-                                    isPendingAudit
-                                      ? "h-7.5 gap-1 rounded-lg bg-[#0a4f42] px-2.5 text-[11px] font-semibold text-white hover:bg-[#083c32]"
-                                      : "h-7.5 gap-1 rounded-lg border-line px-2.5 text-[11px] font-semibold text-navy"
-                                  }
-                                >
-                                  {isPendingAudit ? (
-                                    <>
-                                      <FileCheck2 className="size-3" />
-                                      Verify Docs
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Eye className="size-3" />
-                                      View Docs
-                                    </>
-                                  )}
-                                </Button>
-                              );
-                            })()}
-
-                          {deadline.requirement_type === "GRADES" &&
-                            typeof item.submission?.grade_document_id === "number" &&
-                            (() => {
-                              const gradeDocId = item.submission.grade_document_id;
-                              const isPendingAudit =
-                                item.submission?.review_stage === "PENDING_AUDIT";
-                              return (
-                                <Button
-                                  type="button"
-                                  variant={isPendingAudit ? "default" : "outline"}
-                                  size="sm"
-                                  onClick={() => setAuditGradeDocId(gradeDocId)}
-                                  className={
-                                    isPendingAudit
-                                      ? "h-7.5 gap-1 rounded-lg bg-[#0a4f42] px-2.5 text-[11px] font-semibold text-white hover:bg-[#083c32]"
-                                      : "h-7.5 gap-1 rounded-lg border-line px-2.5 text-[11px] font-semibold text-navy"
-                                  }
-                                >
-                                  {isPendingAudit ? (
-                                    <>
-                                      <FileCheck2 className="size-3" />
-                                      Verify CCG
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Eye className="size-3" />
-                                      View CCG
-                                    </>
-                                  )}
-                                </Button>
-                              );
-                            })()}
-
-                          {canContact && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => {
-                                setContactTargets([item]);
-                                setContactOpen(true);
-                              }}
-                              className="h-7.5 gap-1 rounded-lg bg-navy px-2.5 text-[11px] font-semibold text-white hover:bg-navy/90"
-                            >
-                              <MessageSquare className="size-3" />
-                              Contact
-                            </Button>
-                          )}
-
-                          {convoId && (
-                            <Button
-                              asChild
-                              variant="outline"
-                              size="sm"
-                              className="h-7.5 gap-1 rounded-lg border-line px-2.5 text-[11px] text-navy"
-                            >
-                              <Link
-                                href={`${chatBasePath}?conversationId=${convoId}`}
-                              >
-                                <ExternalLink className="size-3" />
-                                Chat
-                              </Link>
-                            </Button>
-                          )}
-
-                          {item.status === "EXEMPT" ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={removingExemptKey === item.row_key}
-                              onClick={() => handleRemoveExemption(item)}
-                              title="Remove exemption"
-                              className="h-7.5 gap-1 rounded-lg border-line px-2 text-[11px] text-muted-foreground hover:text-navy"
-                            >
-                              <Undo2 className="size-3" />
-                              Un-exempt
-                            </Button>
+                        </TableCell>
+                        <TableCell className="whitespace-normal align-top min-w-[125px] max-w-[160px]">
+                          {item.last_follow_up ? (
+                            <div className="text-[11px] leading-snug">
+                              <span className="font-semibold text-navy inline-flex items-center gap-1 flex-wrap">
+                                <span>
+                                  {item.follow_up_count}x ·{" "}
+                                  {new Date(
+                                    item.last_follow_up.created_at,
+                                  ).toLocaleDateString("en-PH", {
+                                    month: "short",
+                                    day: "numeric",
+                                  })}
+                                </span>
+                                {item.last_follow_up.is_automated && (
+                                  <span className="rounded bg-indigo-50 border border-indigo-200 px-1 py-0 text-[9px] font-bold uppercase text-indigo-700">
+                                    Auto
+                                  </span>
+                                )}
+                              </span>
+                              <span className="text-muted-foreground block break-words mt-0.5">
+                                {item.last_follow_up.channels.length > 0
+                                  ? item.last_follow_up.channels.join(", ")
+                                  : "Reminder"}
+                              </span>
+                            </div>
                           ) : (
-                            item.status !== "SUBMITTED" &&
-                            item.status !== "CURRENTLY_ENROLLED" &&
-                            item.status !== "ON_HOLD" &&
-                            item.status !== "NOT_APPLICABLE" && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setExemptItem(item)}
-                                title="Mark as exempt / not enrolled this term"
-                                className="h-7.5 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:text-navy"
-                              >
-                                <ShieldOff className="size-3" />
-                                Exempt
-                              </Button>
-                            )
+                            <span className="text-[11px] text-muted-foreground">
+                              Not yet contacted
+                            </span>
                           )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                        </TableCell>
+                        <TableCell className="w-16 text-right align-top">
+                          {hasAnyAction ? (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={`Actions for ${item.scholar.name}`}
+                                  className="size-8 rounded-lg text-navy hover:bg-[#eef1f5]"
+                                >
+                                  <MoreHorizontal className="size-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                className="w-48 bg-white"
+                              >
+                                {enrollmentDocId !== null && (
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      setAuditEnrollmentId(enrollmentDocId)
+                                    }
+                                    className={
+                                      isPendingAudit
+                                        ? "font-semibold text-[#0a4f42]"
+                                        : "text-navy"
+                                    }
+                                  >
+                                    {isPendingAudit ? (
+                                      <>
+                                        <FileCheck2 className="size-3.5" />
+                                        <span>Verify Docs</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Eye className="size-3.5" />
+                                        <span>View Docs</span>
+                                      </>
+                                    )}
+                                  </DropdownMenuItem>
+                                )}
+
+                                {gradeDocId !== null && (
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      setAuditGradeDocId(gradeDocId)
+                                    }
+                                    className={
+                                      isPendingAudit
+                                        ? "font-semibold text-[#0a4f42]"
+                                        : "text-navy"
+                                    }
+                                  >
+                                    {isPendingAudit ? (
+                                      <>
+                                        <FileCheck2 className="size-3.5" />
+                                        <span>Verify CCG</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Eye className="size-3.5" />
+                                        <span>View CCG</span>
+                                      </>
+                                    )}
+                                  </DropdownMenuItem>
+                                )}
+
+                                {canContact && (
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setContactTargets([item]);
+                                      setContactOpen(true);
+                                    }}
+                                    className="text-navy"
+                                  >
+                                    <MessageSquare className="size-3.5" />
+                                    <span>Contact Scholar</span>
+                                  </DropdownMenuItem>
+                                )}
+
+                                {convoId && (
+                                  <DropdownMenuItem
+                                    asChild
+                                    className="text-navy"
+                                  >
+                                    <Link
+                                      href={`${chatBasePath}?conversationId=${convoId}`}
+                                    >
+                                      <ExternalLink className="size-3.5" />
+                                      <span>Open Chat</span>
+                                    </Link>
+                                  </DropdownMenuItem>
+                                )}
+
+                                {hasPrimaryActions && hasExemptionAction && (
+                                  <DropdownMenuSeparator />
+                                )}
+
+                                {canUnexempt && (
+                                  <DropdownMenuItem
+                                    disabled={
+                                      removingExemptKey === item.row_key
+                                    }
+                                    onClick={() => handleRemoveExemption(item)}
+                                    className="text-muted-foreground"
+                                  >
+                                    <Undo2 className="size-3.5" />
+                                    <span>Remove Exemption</span>
+                                  </DropdownMenuItem>
+                                )}
+
+                                {canExempt && (
+                                  <DropdownMenuItem
+                                    onClick={() => setExemptItem(item)}
+                                    className="text-muted-foreground"
+                                  >
+                                    <ShieldOff className="size-3.5" />
+                                    <span>Mark as Exempt</span>
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          ) : (
+                            <span className="inline-block px-2 text-xs text-muted-foreground/60">
+                              —
+                            </span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <ScrollBar orientation="horizontal" />
+            </ScrollArea>
           )}
         </CardContent>
       </Card>
