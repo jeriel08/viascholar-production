@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Plus, Search } from "lucide-react";
+import { BellRing, CalendarClock, Loader2, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,8 @@ interface DeadlinesListSidebarProps {
   selectedId: number | null;
   onSelect: (deadlineId: number) => void;
   onCreateNew: () => void;
+  onRunReminders?: () => void;
+  runningReminders?: boolean;
 }
 
 export function DeadlinesListSidebar({
@@ -23,6 +25,8 @@ export function DeadlinesListSidebar({
   selectedId,
   onSelect,
   onCreateNew,
+  onRunReminders,
+  runningReminders = false,
 }: DeadlinesListSidebarProps) {
   const [search, setSearch] = useState("");
   const [statusMode, setStatusMode] = useState<"ALL" | "ACTIVE" | "PAUSED">("ALL");
@@ -67,15 +71,35 @@ export function DeadlinesListSidebar({
             </div>
           </div>
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={onCreateNew}
-            className="h-8 gap-1 rounded-lg bg-navy px-2.5 text-xs font-semibold text-white hover:bg-navy/90"
-          >
-            <Plus className="size-3.5" />
-            Set Deadline
-          </Button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onRunReminders && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={runningReminders}
+                onClick={onRunReminders}
+                title="Run today's automated deadline reminder sweep now"
+                className="h-8 gap-1 rounded-lg border-line px-2.5 text-xs font-semibold text-navy hover:bg-[#FAF8F5]"
+              >
+                {runningReminders ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <BellRing className="size-3.5" />
+                )}
+                <span className="hidden sm:inline">Auto-Remind</span>
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              onClick={onCreateNew}
+              className="h-8 gap-1 rounded-lg bg-navy px-2.5 text-xs font-semibold text-white hover:bg-navy/90"
+            >
+              <Plus className="size-3.5" />
+              Set Deadline
+            </Button>
+          </div>
         </div>
 
         <div className="relative">
@@ -215,6 +239,11 @@ export function DeadlinesListSidebar({
                     {pendingOnly > 0 && (
                       <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">
                         {pendingOnly} due
+                      </span>
+                    )}
+                    {(s.stalled_revisions_count ?? 0) > 0 && (
+                      <span className="rounded-md bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-800">
+                        {s.stalled_revisions_count} stalled
                       </span>
                     )}
                     {s.currently_enrolled_count > 0 && (

@@ -13,6 +13,23 @@ export function DeadlineStatusBadge({ item }: { item: DeadlineComplianceItem }) 
         </Badge>
       );
     case "NEEDS_ACTION":
+      if (item.revision?.is_stalled) {
+        return (
+          <Badge className="bg-rose-100 text-rose-900 border-rose-300 text-[11px] font-semibold">
+            Revision Stalled · {item.revision.days_since_requested}d
+          </Badge>
+        );
+      }
+      if (item.revision) {
+        return (
+          <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[11px] font-semibold">
+            Needs Re-submission ·{" "}
+            {item.revision.days_since_requested === 0
+              ? "Today"
+              : `${item.revision.days_since_requested}d ago`}
+          </Badge>
+        );
+      }
       return (
         <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[11px] font-semibold">
           Needs Re-submission

@@ -160,6 +160,10 @@ export function DeadlineDetailPanel({
         if (item.status === "NOT_APPLICABLE") return false;
       } else if (statusFilter === "MISSING_ALL") {
         if (!CONTACTABLE_STATUSES.has(item.status)) return false;
+      } else if (statusFilter === "STALLED_REVISIONS") {
+        if (!(item.status === "NEEDS_ACTION" && item.revision?.is_stalled)) {
+          return false;
+        }
       } else if (statusFilter === "SUBMITTED_LATE") {
         if (
           !(
@@ -465,6 +469,14 @@ export function DeadlineDetailPanel({
               <span className="text-lg font-black text-amber-950">
                 {summary.missing_count}
               </span>
+              {(summary.stalled_revisions_count ?? 0) > 0 && (
+                <span className="text-[10px] font-medium text-rose-700 block">
+                  {summary.stalled_revisions_count} stalled{" "}
+                  {(summary.stalled_revisions_count ?? 0) === 1
+                    ? "revision"
+                    : "revisions"}
+                </span>
+              )}
             </div>
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-center">
               <span className="text-[10px] font-bold uppercase text-emerald-700 block">
@@ -643,6 +655,9 @@ export function DeadlineDetailPanel({
                 <SelectItem value="NEEDS_ACTION">
                   Needs Re-submission
                 </SelectItem>
+                <SelectItem value="STALLED_REVISIONS">
+                  Stalled Revisions (&gt;3d)
+                </SelectItem>
                 <SelectItem value="CURRENTLY_ENROLLED">
                   Currently Enrolled
                 </SelectItem>
@@ -767,6 +782,19 @@ export function DeadlineDetailPanel({
                           <div className="text-[11px] text-muted-foreground">
                             {item.status_detail}
                           </div>
+                          {item.status === "NEEDS_ACTION" &&
+                            item.revision?.revision_due_date && (
+                              <div className="text-[11px] text-muted-foreground">
+                                Revision window:{" "}
+                                {new Date(
+                                  item.revision.revision_due_date,
+                                ).toLocaleDateString("en-PH", {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                })}
+                              </div>
+                            )}
                           {item.status === "SUBMITTED" &&
                             item.submission?.submitted_at && (
                               <div className="text-[11px] text-muted-foreground">
@@ -801,17 +829,26 @@ export function DeadlineDetailPanel({
                       <TableCell>
                         {item.last_follow_up ? (
                           <div className="text-[11px]">
-                            <span className="font-semibold text-navy block">
-                              {item.follow_up_count}x ·{" "}
-                              {new Date(
-                                item.last_follow_up.created_at,
-                              ).toLocaleDateString("en-PH", {
-                                month: "short",
-                                day: "numeric",
-                              })}
+                            <span className="font-semibold text-navy inline-flex items-center gap-1 flex-wrap">
+                              <span>
+                                {item.follow_up_count}x ·{" "}
+                                {new Date(
+                                  item.last_follow_up.created_at,
+                                ).toLocaleDateString("en-PH", {
+                                  month: "short",
+                                  day: "numeric",
+                                })}
+                              </span>
+                              {item.last_follow_up.is_automated && (
+                                <span className="rounded bg-indigo-50 border border-indigo-200 px-1 py-0 text-[9px] font-bold uppercase text-indigo-700">
+                                  Auto
+                                </span>
+                              )}
                             </span>
-                            <span className="text-muted-foreground">
-                              {item.last_follow_up.channels.join(", ")}
+                            <span className="text-muted-foreground block">
+                              {item.last_follow_up.channels.length > 0
+                                ? item.last_follow_up.channels.join(", ")
+                                : "Reminder"}
                             </span>
                           </div>
                         ) : (

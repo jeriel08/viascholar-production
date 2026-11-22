@@ -43,6 +43,7 @@ export interface DeadlineSummaryStats {
   missing_count: number;
   overdue_count: number;
   needs_action_count: number;
+  stalled_revisions_count?: number;
   upcoming_count: number;
   exempt_count: number;
   not_applicable_count: number;
@@ -102,7 +103,20 @@ export interface DeadlineFollowUpSummary {
   conversation_id: number | null;
   message_text: string;
   sent_by_name: string;
+  is_automated?: boolean;
+  auto_milestone?: string | null;
   created_at: string;
+}
+
+export interface DeadlineRevisionInfo {
+  requested_at: string | null;
+  days_since_requested: number;
+  window_days: number;
+  revision_due_date: string | null;
+  days_remaining: number;
+  days_overdue: number;
+  is_stalled: boolean;
+  requested_after_deadline: boolean;
 }
 
 export type DeadlineSubmissionStage =
@@ -143,6 +157,7 @@ export interface DeadlineComplianceItem {
   is_late?: boolean;
   days_late?: number;
   lock?: DeadlineLockInfo | null;
+  revision?: DeadlineRevisionInfo | null;
   submission?: DeadlineSubmissionInfo | null;
   scholar: {
     profile_id: number;
@@ -184,6 +199,7 @@ export interface DeadlineComplianceResponse {
     missing_count: number;
     overdue_count: number;
     needs_action_count: number;
+    stalled_revisions_count?: number;
     upcoming_count: number;
     exempt_count: number;
     not_applicable_count: number;
@@ -223,7 +239,21 @@ export interface ScholarMyDeadlineItem {
   is_late?: boolean;
   days_late?: number;
   lock?: DeadlineLockInfo | null;
+  revision?: DeadlineRevisionInfo | null;
   submission?: DeadlineSubmissionInfo | null;
+}
+
+export interface ScheduledReminderRunResponse {
+  ran_at: string;
+  evaluated_deadlines: number;
+  sent_count: number;
+  skipped_dedup_count: number;
+  breakdown: {
+    BEFORE_3D: number;
+    DUE_TODAY: number;
+    AFTER_GRACE_1D: number;
+    STALLED_REVISION: number;
+  };
 }
 
 export interface ScholarMyDeadlinesResponse {
@@ -328,4 +358,8 @@ export function removeDeadlineExemption(deadlineId: number, scholarProfileId: nu
 
 export function getMyDeadlines() {
   return apiGet<ScholarMyDeadlinesResponse>(`${B}/me`);
+}
+
+export function runScheduledDeadlineReminders() {
+  return apiPost<ScheduledReminderRunResponse>(`${B}/reminders/run`, {});
 }

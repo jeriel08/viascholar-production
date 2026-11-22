@@ -11,6 +11,7 @@ import {
   deleteDeadline,
   getDeadlineDetailCompliance,
   listDeadlines,
+  runScheduledDeadlineReminders,
   type SubmissionDeadline,
   updateDeadline,
 } from "@/lib/api/deadlines";
@@ -28,6 +29,9 @@ export function DeadlinesWorkspace() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingDeadline, setEditingDeadline] = useState<SubmissionDeadline | null>(null);
   const [busyAction, setBusyAction] = useState(false);
+  const [runningReminders, setRunningReminders] = useState(false);
+
+  const canRunReminders = user?.role === "ADMIN" || user?.role === "COORDINATOR";
 
   const chatBasePath =
     user?.role === "GRANTOR"
@@ -145,6 +149,30 @@ export function DeadlinesWorkspace() {
     }
   };
 
+  const handleRunReminders = async () => {
+    if (runningReminders) return;
+    setRunningReminders(true);
+    try {
+      const res = await runScheduledDeadlineReminders();
+      if (res.sent_count > 0) {
+        toast.success(
+          `Sent ${res.sent_count} automated reminder${res.sent_count === 1 ? "" : "s"}${res.skipped_dedup_count > 0 ? ` (${res.skipped_dedup_count} already reminded)` : ""}.`,
+        );
+        refreshAll();
+      } else {
+        toast.info(
+          res.skipped_dedup_count > 0
+            ? `No new reminders due — ${res.skipped_dedup_count} already sent earlier.`
+            : "No scholars match today's automated reminder milestones (3d before due, due day, 1d past grace, or stalled revision).",
+        );
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to run automated reminders.");
+    } finally {
+      setRunningReminders(false);
+    }
+  };
+
   return (
     <div className="px-5 pb-24 pt-5 md:px-10">
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -158,6 +186,8 @@ export function DeadlinesWorkspace() {
               setEditingDeadline(null);
               setFormOpen(true);
             }}
+            onRunReminders={canRunReminders ? handleRunReminders : undefined}
+            runningReminders={runningReminders}
           />
         </div>
 
