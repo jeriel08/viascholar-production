@@ -1,6 +1,7 @@
 import {
   Activity,
   Archive,
+  Award,
   BarChart3,
   BookOpen,
   Building2,
@@ -21,6 +22,7 @@ import type { NavItem, RoleSidebarConfig } from "./types";
 export const ADMIN_NAV_ITEMS: NavItem[] = [
   { key: "dashboard", label: "Dashboard", icon: Home, href: "/AdminDashboard" },
   { key: "students", label: "Students", icon: GraduationCap, href: "/AdminStudents" },
+  { key: "graduates", label: "Graduates", icon: Award, href: "/Graduates" },
   { key: "employee", label: "Employee", icon: Users, href: "/AdminEmployee" },
   { key: "schools", label: "Schools", icon: Building2, href: "/Schools" },
   { key: "programs", label: "Programs", icon: BookOpen, href: "/AcademicPrograms" },

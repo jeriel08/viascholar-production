@@ -317,6 +317,7 @@ export interface ScholarDetailProfile {
   avatar_url?: string | null;
   banner_url?: string | null;
   archived_at?: string | null;
+  archive_reason?: string | null;
   created_at: string;
 }
 

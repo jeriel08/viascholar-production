@@ -353,11 +353,16 @@ export function ScholarFullDetailsView({
               <div className="pt-1 sm:pt-15">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-xl sm:text-2xl font-bold text-foreground">{fullName}</h1>
-                  {profile.archived_at && (
-                    <Badge variant="outline" className="bg-slate-100 text-slate-700 border-slate-300">
-                      Archived
-                    </Badge>
-                  )}
+                  {profile.archived_at &&
+                    (profile.archive_reason === "GRADUATED" ? (
+                      <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
+                        Graduated
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="bg-slate-100 text-slate-700 border-slate-300">
+                        Archived
+                      </Badge>
+                    ))}
                 </div>
                 <p className="text-sm text-muted-foreground mt-0.5">
                   {profile.course_of_study || "Course not specified"}

@@ -2,7 +2,9 @@ import { apiGet, apiPatch } from "../api";
 
 const B = "/api/proxy/archive";
 
-export type ArchiveEntity = "scholar" | "applicant" | "school" | "program";
+export type ArchiveTabEntity = "scholar" | "applicant" | "school" | "program";
+
+export type ArchiveEntity = ArchiveTabEntity | "graduate";
 
 export type ScholarArchiveReason = "GRADUATED" | "FAILED_SECOND_CHANCE" | "WITHDRAWN" | "TERMINATED" | "OTHER";
 
@@ -22,6 +24,8 @@ export const SCHOLAR_ARCHIVE_REASONS = [
   "TERMINATED",
   "OTHER",
 ] as const;
+
+export const ARCHIVED_SCHOLAR_FILTER_REASONS = ["FAILED_SECOND_CHANCE", "WITHDRAWN", "TERMINATED", "OTHER"] as const;
 
 export const SCHOOL_ARCHIVE_REASONS = ["SCHOOL_CLOSED", "OTHER"] as const;
 
@@ -161,6 +165,7 @@ export interface ArchiveListResult<T> {
 export interface ArchiveSummary {
   totals: {
     scholars: number;
+    graduates?: number;
     applicants: number;
     schools: number;
     programs: number;
@@ -170,6 +175,49 @@ export interface ArchiveSummary {
   applicant_reasons: Record<string, number>;
   school_reasons: Record<string, number>;
   program_reasons: Record<string, number>;
+}
+
+export interface GraduatedScholarProfile extends ArchivedScholarProfile {
+  school_grading_system?: {
+    school_id: number;
+    school_name: string;
+    grading_scale: string;
+  } | null;
+  graduation_year: number | null;
+  total_disbursed: number;
+  terms_completed: number;
+  latest_gpa: number | null;
+  active_years_span: string | null;
+}
+
+export interface GraduatesSummaryStats {
+  totalGraduates: number;
+  totalSupportAmount: number;
+  uniqueSchoolsCount: number;
+  latestGraduationYear: number | null;
+}
+
+export interface GraduatesListResult extends ArchiveListResult<GraduatedScholarProfile> {
+  availableYears: string[];
+  summary: GraduatesSummaryStats;
+}
+
+export interface ListGraduatesParams {
+  search?: string;
+  year?: string;
+  page?: number;
+  limit?: number;
+}
+
+export async function listGraduates(params: ListGraduatesParams = {}): Promise<GraduatesListResult> {
+  const query = new URLSearchParams();
+  query.set("entity", "graduate");
+  if (params.year && params.year !== "ALL") query.set("year", params.year);
+  if (params.search?.trim()) query.set("search", params.search.trim());
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+
+  return apiGet<GraduatesListResult>(`${B}?${query.toString()}`);
 }
 
 export interface ListArchivedParams {

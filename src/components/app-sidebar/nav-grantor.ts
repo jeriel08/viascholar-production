@@ -1,5 +1,6 @@
 import {
   Archive,
+  Award,
   BarChart3,
   BookOpen,
   Building2,
@@ -30,6 +31,7 @@ export const GRANTOR_NAV_GROUPS: NavGroup[] = [
     items: [
       { key: "applicants", label: "Applicants", icon: Users, href: "/grantApplicants" },
       { key: "scholars", label: "Scholars", icon: GraduationCap, href: "/grantMonitor" },
+      { key: "graduates", label: "Graduates", icon: Award, href: "/Graduates" },
       { key: "payments", label: "Disbursements", icon: CreditCard, href: "/grantPayment" },
       { key: "meeting", label: "Meetings", icon: Calendar, href: "/grantMeeting" },
     ],

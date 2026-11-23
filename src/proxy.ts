@@ -53,7 +53,8 @@ function isRouteAllowedForRole(pathname: string, role: string): boolean {
   if (
     pathname.startsWith("/GradingSystems") ||
     pathname.startsWith("/Schools") ||
-    pathname.startsWith("/AcademicPrograms")
+    pathname.startsWith("/AcademicPrograms") ||
+    pathname.startsWith("/Graduates")
   ) {
     return upper === "ADMIN" || upper === "COORDINATOR" || upper === "GRANTOR";
   }
