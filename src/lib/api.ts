@@ -1,3 +1,21 @@
+import { recordApiStart } from "@/lib/perf-monitor";
+
+const GET_CACHE_TTL_MS = 15_000;
+const inFlightGets = new Map<string, Promise<unknown>>();
+const responseCache = new Map<string, { data: unknown; expiresAt: number }>();
+
+export function clearApiCache(pathPrefix?: string): void {
+  if (pathPrefix) {
+    for (const key of responseCache.keys()) {
+      if (key.startsWith(pathPrefix)) {
+        responseCache.delete(key);
+      }
+    }
+    return;
+  }
+  responseCache.clear();
+}
+
 class ApiError extends Error {
   status: number;
   code?: string;
@@ -72,36 +90,86 @@ function getErrorMessage(status: number, data: unknown): string {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const { headers: customHeaders, ...rest } = options;
 
+  const method = (rest.method ?? "GET").toUpperCase();
+  const isGet = method === "GET";
+  const bypassCache = rest.cache === "no-store" || path.startsWith("/api/auth/") || path.includes("refresh=true");
+  const canDedupe = isGet && !rest.signal && rest.cache !== "no-store" && !path.startsWith("/api/auth/");
+
+  if (isGet && !bypassCache) {
+    const cached = responseCache.get(path);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T;
+    }
+  }
+
+  if (canDedupe) {
+    const existing = inFlightGets.get(path);
+    if (existing) {
+      return existing as Promise<T>;
+    }
+  }
+
   const headers = new Headers(customHeaders);
   if (!headers.has("Content-Type") && !(rest.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
 
-  let res: Response;
-  try {
-    res = await fetch(path, { headers, ...rest });
-  } catch {
-    throw new ApiError("Unable to reach the server. Please check your connection.", 0);
+  const exec = async (): Promise<T> => {
+    const tracker = recordApiStart(method, path);
+
+    let res: Response;
+    try {
+      res = await fetch(path, { headers, ...rest });
+    } catch {
+      tracker.finish(0);
+      throw new ApiError("Unable to reach the server. Please check your connection.", 0);
+    }
+
+    const contentType = res.headers.get("content-type") ?? "";
+    let data: unknown = null;
+    if (contentType.includes("application/json")) {
+      data = await res.json().catch(() => null);
+    } else {
+      await res.text().catch(() => null);
+    }
+
+    tracker.finish(res.status, res.headers);
+
+    if (!res.ok) {
+      const message = getErrorMessage(res.status, data);
+      const code =
+        data && typeof data === "object" && "statusCode" in data
+          ? String((data as Record<string, unknown>).statusCode)
+          : undefined;
+      throw new ApiError(message, res.status, code, data);
+    }
+
+    if (isGet && !bypassCache) {
+      responseCache.set(path, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+    } else if (!isGet) {
+      if (path.includes("/term-enrollment/pre-audit")) {
+        // Read-only pre-audit endpoint uses POST; keep unrelated client caches intact
+      } else if (method === "PATCH" && /\/chat\/conversations\/\d+\/read/.test(path)) {
+        clearApiCache("/api/proxy/chat/");
+        clearApiCache("/api/proxy/academic-baseline/scholar/dashboard-summary");
+        clearApiCache("/api/proxy/users/");
+      } else {
+        clearApiCache();
+      }
+    }
+
+    return data as T;
+  };
+
+  if (canDedupe) {
+    const promise = exec().finally(() => {
+      inFlightGets.delete(path);
+    });
+    inFlightGets.set(path, promise);
+    return promise;
   }
 
-  const contentType = res.headers.get("content-type") ?? "";
-  let data: unknown = null;
-  if (contentType.includes("application/json")) {
-    data = await res.json().catch(() => null);
-  } else {
-    await res.text().catch(() => null);
-  }
-
-  if (!res.ok) {
-    const message = getErrorMessage(res.status, data);
-    const code =
-      data && typeof data === "object" && "statusCode" in data
-        ? String((data as Record<string, unknown>).statusCode)
-        : undefined;
-    throw new ApiError(message, res.status, code, data);
-  }
-
-  return data as T;
+  return exec();
 }
 
 export function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
@@ -114,6 +182,39 @@ export function apiPost<T>(path: string, body?: unknown, init?: RequestInit): Pr
     body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     ...init,
   });
+}
+
+export function apiCachedPost<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  const cacheKey = `POST:${path}:${body !== undefined ? JSON.stringify(body) : ""}`;
+  const bypassCache = init?.cache === "no-store";
+
+  if (!bypassCache) {
+    const cached = responseCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return Promise.resolve(cached.data as T);
+    }
+    const existing = inFlightGets.get(cacheKey);
+    if (existing) {
+      return existing as Promise<T>;
+    }
+  }
+
+  const promise = apiPost<T>(path, body, init)
+    .then((data) => {
+      if (!bypassCache) {
+        responseCache.set(cacheKey, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+      }
+      return data;
+    })
+    .finally(() => {
+      inFlightGets.delete(cacheKey);
+    });
+
+  if (!bypassCache) {
+    inFlightGets.set(cacheKey, promise);
+  }
+
+  return promise;
 }
 
 export function apiPut<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {

@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from "../api";
+import { apiCachedPost, apiDelete, apiGet, apiPost, clearApiCache } from "../api";
 import { compressDocumentImage } from "../image-compression";
 import type { ScholarProspectus, SchoolGradingSystem } from "./baseline";
 
@@ -270,6 +270,7 @@ async function uploadEnrollmentDocument(
     const isOpaqueServerError = typeof rawMsg === "string" && /^internal\s+server\s+error$/i.test(rawMsg.trim());
     throw new Error(!isOpaqueServerError && rawMsg ? rawMsg : fallbackError);
   }
+  clearApiCache();
   return res.json();
 }
 
@@ -302,7 +303,7 @@ export async function uploadConsolidatedDocument(file: File): Promise<ExtractedE
 
 // 5. Run pre-audit checks
 export async function runPreAudit(payload: SubmitEnrollmentPayload): Promise<EnrollmentAuditResult> {
-  return apiPost<EnrollmentAuditResult>(`${E}/pre-audit`, payload);
+  return apiCachedPost<EnrollmentAuditResult>(`${E}/pre-audit`, payload);
 }
 
 // 6. Save or update draft enrollment

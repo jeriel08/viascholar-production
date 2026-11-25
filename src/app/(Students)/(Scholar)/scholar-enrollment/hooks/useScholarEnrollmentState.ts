@@ -3,6 +3,7 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { SocketContext } from "@/contexts/SocketContext";
+import { getMyDeadlines } from "@/lib/api/deadlines";
 import {
   type BillingBreakdown,
   type CurrentEnrollmentState,
@@ -19,6 +20,7 @@ import {
   uploadSoaDocument,
   validateEnrollmentDocumentFile,
 } from "@/lib/api/enrollment";
+import { getAcademicTermSettings } from "@/lib/api/settings";
 import { timeExtraction } from "@/lib/extraction-timer";
 
 export function useScholarEnrollmentState() {
@@ -143,7 +145,17 @@ export function useScholarEnrollmentState() {
 
   useEffect(() => {
     fetchState();
+    void getMyDeadlines().catch(() => {});
+    void getAcademicTermSettings().catch(() => {});
   }, [fetchState]);
+
+  const isAcademicLocked = Boolean(enrollmentState?.academic_lock?.is_locked);
+  const isReadOnly =
+    isAcademicLocked ||
+    enrollmentState?.enrollment?.status === "APPROVED" ||
+    enrollmentState?.enrollment?.status === "VERIFIED" ||
+    enrollmentState?.enrollment?.status === "PENDING_REVIEW";
+  const status = enrollmentState?.enrollment?.status || "NOT_SUBMITTED";
 
   // Real-time socket events
   useEffect(() => {
@@ -183,7 +195,7 @@ export function useScholarEnrollmentState() {
 
   // Trigger pre-audit when subjects or term details change
   useEffect(() => {
-    if (enrolledSubjects.length === 0) {
+    if (isReadOnly || enrolledSubjects.length === 0) {
       setAuditResult(null);
       return;
     }
@@ -216,6 +228,7 @@ export function useScholarEnrollmentState() {
       isCancelled = true;
     };
   }, [
+    isReadOnly,
     enrolledSubjects,
     totalAssessment,
     assessmentDate,
@@ -482,14 +495,6 @@ export function useScholarEnrollmentState() {
       setIsSubmitting(false);
     }
   };
-
-  const isAcademicLocked = Boolean(enrollmentState?.academic_lock?.is_locked);
-  const isReadOnly =
-    isAcademicLocked ||
-    enrollmentState?.enrollment?.status === "APPROVED" ||
-    enrollmentState?.enrollment?.status === "VERIFIED" ||
-    enrollmentState?.enrollment?.status === "PENDING_REVIEW";
-  const status = enrollmentState?.enrollment?.status || "NOT_SUBMITTED";
 
   return {
     loading,

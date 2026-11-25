@@ -4,6 +4,7 @@ import type React from "react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { useToast } from "@/components/ToastContext";
+import { clearApiCache } from "@/lib/api";
 import { formatRoleLabel, formatStageLabel } from "@/lib/formatters";
 import { getSocketUrl } from "@/lib/socket";
 import { useAuth } from "./AuthContext";
@@ -124,8 +125,16 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
           activeSocketRef.current = null;
         }
 
+        let initialToken: string | null = token;
+
         const socketInstance = io(getSocketUrl(), {
           auth: (cb) => {
+            if (initialToken) {
+              const firstToken = initialToken;
+              initialToken = null;
+              cb({ token: `Bearer ${firstToken}` });
+              return;
+            }
             void fetchSessionToken().then((latestToken) => {
               const activeToken = latestToken || token;
               cb(activeToken ? { token: `Bearer ${activeToken}` } : {});
@@ -137,6 +146,12 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
           reconnectionAttempts: Number.POSITIVE_INFINITY,
           reconnectionDelay: 1000,
           reconnectionDelayMax: 5000,
+        });
+
+        socketInstance.onAny((eventName: string) => {
+          if (!eventName.startsWith("presence:") && eventName !== "pong") {
+            clearApiCache();
+          }
         });
 
         socketInstance.on("connect", () => {
@@ -474,6 +489,7 @@ export function useSocketEvent<T = unknown>(event: string, handler: (data: T) =>
     if (!socket) return;
 
     const eventListener = (data: T) => {
+      clearApiCache();
       handlerRef.current?.(data);
     };
 

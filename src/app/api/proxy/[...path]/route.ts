@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { getBackendUrl } from "@/lib/backend-url";
+import { applyBackendTimingHeaders } from "@/lib/server-timing";
 
 async function proxyRequest(method: string, path: string, request: NextRequest) {
   const cookieStore = await cookies();
@@ -33,6 +34,7 @@ async function proxyRequest(method: string, path: string, request: NextRequest) 
   targetUrl.search = request.nextUrl.search;
 
   let res: Response;
+  const proxyStart = performance.now();
   try {
     res = await fetch(targetUrl.toString(), init);
   } catch (err) {
@@ -57,6 +59,7 @@ async function proxyRequest(method: string, path: string, request: NextRequest) 
   if (resContentType) {
     resHeaders.set("content-type", resContentType);
   }
+  applyBackendTimingHeaders(resHeaders, res, proxyStart);
 
   const body = await res.arrayBuffer();
 

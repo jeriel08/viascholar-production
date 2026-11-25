@@ -126,3 +126,17 @@ export function resetPassword(id: number, new_password: string) {
     new_password,
   });
 }
+
+export interface SidebarBadgesResponse {
+  applicants: number | null;
+  meetings: number | null;
+  scholars: number | null;
+  disbursements: number | string | null;
+  schools: number | null;
+  programs: number | null;
+}
+
+export function getSidebarBadges(forceRefresh = false) {
+  const qs = forceRefresh ? "?refresh=true" : "";
+  return apiGet<SidebarBadgesResponse>(`${B}/sidebar-badges${qs}`);
+}

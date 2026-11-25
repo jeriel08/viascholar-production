@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { PerfMonitorOverlay } from "@/components/PerfMonitorOverlay";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -43,6 +44,7 @@ export default function RootLayout({
             <NotificationProvider>
               <TooltipProvider>{children}</TooltipProvider>
               <Toaster />
+              <PerfMonitorOverlay />
             </NotificationProvider>
           </SocketProvider>
         </AuthProvider>

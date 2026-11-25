@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { getBackendUrl } from "@/lib/backend-url";
+import { applyBackendTimingHeaders } from "@/lib/server-timing";
 
 export async function POST(request: NextRequest) {
   let body: {
@@ -18,6 +19,7 @@ export async function POST(request: NextRequest) {
 
   const backendUrl = getBackendUrl();
   let res: Response;
+  const proxyStart = performance.now();
   try {
     res = await fetch(`${backendUrl}/auth/mfa/verify`, {
       method: "POST",
@@ -34,11 +36,14 @@ export async function POST(request: NextRequest) {
     return Response.json({ message: "Authentication server unreachable" }, { status: 502 });
   }
 
+  const resHeaders = new Headers();
+  applyBackendTimingHeaders(resHeaders, res, proxyStart);
+
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     return Response.json(
       { message: data?.message ?? "Verification failed." },
-      { status: res.status },
+      { status: res.status, headers: resHeaders },
     );
   }
 
@@ -61,5 +66,5 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  return Response.json({ user: data.user });
+  return Response.json({ user: data.user }, { headers: resHeaders });
 }

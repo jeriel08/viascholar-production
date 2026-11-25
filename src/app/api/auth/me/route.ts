@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { getBackendUrl } from "@/lib/backend-url";
+import { applyBackendTimingHeaders } from "@/lib/server-timing";
 
 export async function GET(_request: NextRequest) {
   const cookieStore = await cookies();
@@ -12,6 +13,7 @@ export async function GET(_request: NextRequest) {
 
   const backendUrl = getBackendUrl();
   let res: Response;
+  const proxyStart = performance.now();
   try {
     res = await fetch(`${backendUrl}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -20,6 +22,9 @@ export async function GET(_request: NextRequest) {
     console.error(`[Auth Me Proxy Error] Failed to reach backend at "${backendUrl}/auth/me":`, err);
     return Response.json({ message: "Backend server is currently unreachable." }, { status: 502 });
   }
+
+  const resHeaders = new Headers();
+  applyBackendTimingHeaders(resHeaders, res, proxyStart);
 
   let data: unknown = null;
   const contentType = res.headers.get("content-type") ?? "";
@@ -68,7 +73,10 @@ export async function GET(_request: NextRequest) {
     }
   }
 
-  return Response.json(data ?? { message: "Failed to fetch user profile" }, { status: res.status });
+  return Response.json(data ?? { message: "Failed to fetch user profile" }, {
+    status: res.status,
+    headers: resHeaders,
+  });
 }
 
 export async function PATCH(request: NextRequest) {

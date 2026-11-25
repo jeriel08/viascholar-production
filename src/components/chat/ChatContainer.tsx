@@ -12,6 +12,7 @@ import { useChatSocket } from "@/components/chat/useChatSocket";
 import { PageHeader } from "@/components/PageHeader";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSocket } from "@/contexts/SocketContext";
+import { clearApiCache } from "@/lib/api";
 import {
   sendMessage as apiSendMessage,
   type ConversationItem,
@@ -23,7 +24,6 @@ import {
   getOrCreateConversation,
   getUserConversations,
   type MessageItem,
-  markAsRead,
   requestGrantorAccess,
   respondToMessageRequest,
 } from "@/lib/api/chat";
@@ -56,6 +56,16 @@ export function ChatContainer({ title = "Messages", subtitle = "Chat directly in
   const [respondingToRequest, setRespondingToRequest] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const convosRef = useRef<ConversationItem[]>([]);
+  const userIdRef = useRef<number | undefined>(user?.user_id);
+
+  useEffect(() => {
+    convosRef.current = convos;
+  }, [convos]);
+
+  useEffect(() => {
+    userIdRef.current = user?.user_id;
+  }, [user?.user_id]);
 
   // 1. Fetch conversations list
   const loadConversations = useCallback(async () => {
@@ -109,8 +119,15 @@ export function ChatContainer({ title = "Messages", subtitle = "Chat directly in
         return true;
       });
       setMessages(unique);
-      await markAsRead(conversationId);
+      const prevConvo = convosRef.current.find((c) => c.conversation_id === conversationId);
+      const hadUnread =
+        (prevConvo?.unread_count ?? 0) > 0 || unique.some((m) => !m.is_read && m.sender_user_id !== userIdRef.current);
       setConvos((prev) => prev.map((c) => (c.conversation_id === conversationId ? { ...c, unread_count: 0 } : c)));
+      if (hadUnread) {
+        clearApiCache("/api/proxy/chat/conversations");
+        clearApiCache("/api/proxy/users/");
+        clearApiCache("/api/proxy/academic-baseline/scholar/dashboard-summary");
+      }
     } catch (err) {
       console.error("Failed to load messages:", err);
     } finally {

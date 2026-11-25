@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import type React from "react";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { clearApiCache } from "@/lib/api";
 import * as authApi from "@/lib/api/auth";
+import { markLoginAuthDone, markLoginStart } from "@/lib/perf-monitor";
 
 interface AuthContextValue {
   user: authApi.User | null;
@@ -53,42 +55,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser().finally(() => setLoading(false));
   }, [refreshUser]);
 
-  const login = useCallback(
-    async (email: string, password: string, remember?: boolean) => {
-      const data = await authApi.login(email, password, remember);
-      if (authApi.isMfaChallengeResponse(data)) {
-        throw new authApi.MfaRequiredError(data);
-      }
-      setUser(data.user);
-      if (typeof window !== "undefined") {
-        if (remember) {
-          localStorage.setItem("vls_remember", "true");
-        } else {
-          localStorage.removeItem("vls_remember");
-          sessionStorage.setItem("vls_session_active", "true");
-        }
-      }
-      refreshUser();
-      return data.user;
-    },
-    [refreshUser],
-  );
-
-  const loginWithGoogle = useCallback(
-    async (credential: string) => {
-      const data = await authApi.googleLogin(credential);
-      if (authApi.isMfaChallengeResponse(data)) {
-        throw new authApi.MfaRequiredError(data);
-      }
-      setUser(data.user);
-      if (typeof window !== "undefined") {
+  const login = useCallback(async (email: string, password: string, remember?: boolean) => {
+    markLoginStart("password");
+    const data = await authApi.login(email, password, remember);
+    if (authApi.isMfaChallengeResponse(data)) {
+      throw new authApi.MfaRequiredError(data);
+    }
+    clearApiCache();
+    setUser(data.user);
+    markLoginAuthDone(data.user.role);
+    if (typeof window !== "undefined") {
+      if (remember) {
+        localStorage.setItem("vls_remember", "true");
+      } else {
+        localStorage.removeItem("vls_remember");
         sessionStorage.setItem("vls_session_active", "true");
       }
-      refreshUser();
-      return data.user;
-    },
-    [refreshUser],
-  );
+    }
+    return data.user;
+  }, []);
+
+  const loginWithGoogle = useCallback(async (credential: string) => {
+    markLoginStart("google");
+    const data = await authApi.googleLogin(credential);
+    if (authApi.isMfaChallengeResponse(data)) {
+      throw new authApi.MfaRequiredError(data);
+    }
+    clearApiCache();
+    setUser(data.user);
+    markLoginAuthDone(data.user.role);
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem("vls_session_active", "true");
+    }
+    return data.user;
+  }, []);
 
   const register = useCallback(
     async (data: {
@@ -105,14 +105,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (authApi.isMfaChallengeResponse(res)) {
         throw new authApi.MfaRequiredError(res);
       }
+      clearApiCache();
       setUser(res.user);
       if (typeof window !== "undefined") {
         sessionStorage.setItem("vls_session_active", "true");
       }
-      refreshUser();
       return res.user;
     },
-    [refreshUser],
+    [],
   );
 
   const completeMfaLogin = useCallback(
@@ -123,8 +123,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       rememberDevice?: boolean;
       remember?: boolean;
     }) => {
+      markLoginStart("mfa");
       const res = await authApi.verifyMfaChallenge(params);
+      clearApiCache();
       setUser(res.user);
+      markLoginAuthDone(res.user.role);
       if (typeof window !== "undefined") {
         if (params.remember || params.rememberDevice) {
           localStorage.setItem("vls_remember", "true");
@@ -133,10 +136,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           sessionStorage.setItem("vls_session_active", "true");
         }
       }
-      refreshUser();
       return res.user;
     },
-    [refreshUser],
+    [],
   );
 
   const logout = useCallback(async () => {
@@ -145,6 +147,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sessionStorage.removeItem("vls_session_active");
     }
     await authApi.logout();
+    clearApiCache();
     setUser(null);
     router.push("/login");
   }, [router]);

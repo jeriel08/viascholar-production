@@ -154,7 +154,7 @@ export interface PendingBaselineItem {
 }
 
 // 1. Get Scholar Baseline State
-export async function getMyBaseline(forceRefresh = true): Promise<ScholarBaselineState> {
+export async function getMyBaseline(forceRefresh = false): Promise<ScholarBaselineState> {
   return apiGet<ScholarBaselineState>(`${B}/me${forceRefresh ? "?refresh=true" : ""}`);
 }
 

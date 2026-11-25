@@ -44,11 +44,11 @@ export default function ScholarProspectusPage() {
   const [openHistoryDrawer, setOpenHistoryDrawer] = useState(false);
   const [openShiftDrawer, setOpenShiftDrawer] = useState(false);
 
-  const fetchBaseline = useCallback(async () => {
+  const fetchBaseline = useCallback(async (forceRefresh = false) => {
     try {
       setLoading(true);
       const [baselineRes, changesRes, eligibilityRes] = await Promise.allSettled([
-        getMyBaseline(),
+        getMyBaseline(forceRefresh),
         getMyAcademicChangeRequests(),
         getAcademicChangeEligibility(),
       ]);
@@ -71,7 +71,7 @@ export default function ScholarProspectusPage() {
   }, []);
 
   useEffect(() => {
-    fetchBaseline();
+    fetchBaseline(false);
   }, [fetchBaseline]);
 
   // Real-time socket event listeners
@@ -79,7 +79,7 @@ export default function ScholarProspectusPage() {
     if (!socket) return;
 
     const handleRefresh = () => {
-      fetchBaseline();
+      fetchBaseline(true);
     };
 
     socket.on("baseline:prospectus_processed", handleRefresh);
@@ -130,7 +130,7 @@ export default function ScholarProspectusPage() {
       setSubmittingReview(true);
       await submitBaselineForReview();
       toast.success("New prospectus submitted for Coordinator review.");
-      await Promise.allSettled([fetchBaseline(), refreshUser()]);
+      await Promise.allSettled([fetchBaseline(true), refreshUser()]);
     } catch (err) {
       console.error("Failed to submit for review:", err);
       toast.error(err instanceof Error ? err.message : "Failed to submit prospectus for review.");
@@ -140,7 +140,7 @@ export default function ScholarProspectusPage() {
   };
 
   const handleBaselineRefresh = useCallback(() => {
-    void fetchBaseline();
+    void fetchBaseline(true);
     void refreshUser();
   }, [fetchBaseline, refreshUser]);
 
