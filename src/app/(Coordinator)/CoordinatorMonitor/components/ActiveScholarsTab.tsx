@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Eye, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, GraduationCap, TrendingDown, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ActiveScholar } from "@/components/Coordinatorshared";
 import { HEALTH_TAG } from "@/components/Coordinatorshared";
@@ -44,7 +44,14 @@ export function ActiveScholarsTab({
         sch.course.toLowerCase().includes(query) ||
         sch.docs.toLowerCase().includes(query);
 
-      const matchesHealth = healthFilter === "ALL" || sch.health === healthFilter;
+      const matchesHealth =
+        healthFilter === "ALL"
+          ? true
+          : healthFilter === "ready_for_graduation"
+            ? Boolean(sch.ready_for_graduation)
+            : healthFilter === "graduating"
+              ? Boolean(sch.is_graduating)
+              : sch.health === healthFilter;
       return matchesSearch && matchesHealth;
     });
   }, [scholars, query, healthFilter]);
@@ -122,7 +129,22 @@ export function ActiveScholarsTab({
                         className="cursor-pointer transition-colors hover:bg-[#faf8f5]"
                       >
                         <TableCell className="whitespace-normal! py-4 pl-6 text-center!">
-                          <p className="text-[0.92rem] font-bold text-navy">{sch.name}</p>
+                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                            <p className="text-[0.92rem] font-bold text-navy">{sch.name}</p>
+                            {sch.ready_for_graduation ? (
+                              <Badge className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300/70 px-2 py-0 text-[10px] font-bold">
+                                <GraduationCap className="size-3" />
+                                100% · Confirm Graduation
+                              </Badge>
+                            ) : (
+                              sch.is_graduating && (
+                                <Badge className="inline-flex items-center gap-1 rounded-full bg-teal-50 text-[#0a4f42] border border-teal-200 px-2 py-0 text-[10px] font-semibold">
+                                  <GraduationCap className="size-3" />
+                                  Graduating
+                                </Badge>
+                              )
+                            )}
+                          </div>
                           <p className="mt-0.5 text-xs text-[#9a9a94]">{sch.course}</p>
                         </TableCell>
 

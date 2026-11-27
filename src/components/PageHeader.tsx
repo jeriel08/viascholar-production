@@ -8,6 +8,7 @@ import {
   FileCheck2,
   FileText,
   Filter,
+  GraduationCap,
   Menu,
   MessageCircle,
   MessageSquare,
@@ -83,6 +84,8 @@ function getCategoryIcon(cat: NotificationCategory) {
       return <MessageSquare className="size-4 text-indigo-600" />;
     case "forum":
       return <MessageCircle className="size-4 text-pink-600" />;
+    case "graduation_ready":
+      return <GraduationCap className="size-4 text-emerald-700" />;
     default:
       return <Bell className="size-4 text-navy" />;
   }

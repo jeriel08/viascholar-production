@@ -131,6 +131,9 @@ export function useGrantorMonitorData() {
     socket.on("appeal:reviewed", handleRefresh);
     socket.on("academic_change:requested", handleRefresh);
     socket.on("academic_change:reviewed", handleRefresh);
+    socket.on("scholar:graduation_ready", handleRefresh);
+    socket.on("scholar:archived", handleRefresh);
+    socket.on("scholar:restored", handleRefresh);
 
     return () => {
       socket.off("baseline:submitted_for_review", handleRefresh);
@@ -154,6 +157,9 @@ export function useGrantorMonitorData() {
       socket.off("appeal:reviewed", handleRefresh);
       socket.off("academic_change:requested", handleRefresh);
       socket.off("academic_change:reviewed", handleRefresh);
+      socket.off("scholar:graduation_ready", handleRefresh);
+      socket.off("scholar:archived", handleRefresh);
+      socket.off("scholar:restored", handleRefresh);
     };
   }, [socket, refreshAll]);
 

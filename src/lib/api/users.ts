@@ -134,6 +134,7 @@ export interface SidebarBadgesResponse {
   disbursements: number | string | null;
   schools: number | null;
   programs: number | null;
+  graduationConfirmations?: number | null;
 }
 
 export function getSidebarBadges(forceRefresh = false) {

@@ -11,7 +11,15 @@ import {
 import { useAuth } from "./AuthContext";
 import { useSocket } from "./SocketContext";
 
-export type NotificationCategory = "application" | "document" | "interview" | "contract" | "chat" | "forum" | "system";
+export type NotificationCategory =
+  | "application"
+  | "document"
+  | "interview"
+  | "contract"
+  | "chat"
+  | "forum"
+  | "graduation_ready"
+  | "system";
 
 export interface AppNotification {
   id: string;

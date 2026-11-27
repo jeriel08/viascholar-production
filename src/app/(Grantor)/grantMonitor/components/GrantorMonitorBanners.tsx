@@ -8,8 +8,10 @@ interface GrantorMonitorBannersProps {
   pendingAuditCount: number;
   pendingAppealCount: number;
   pendingShiftCount?: number;
+  readyForGraduationCount?: number;
   activeTab: string;
   onSelectTab: (tab: string) => void;
+  onReviewGraduationCandidates?: () => void;
 }
 
 export function GrantorMonitorBanners({
@@ -17,11 +19,43 @@ export function GrantorMonitorBanners({
   pendingAuditCount,
   pendingAppealCount,
   pendingShiftCount = 0,
+  readyForGraduationCount = 0,
   activeTab,
   onSelectTab,
+  onReviewGraduationCandidates,
 }: GrantorMonitorBannersProps) {
   return (
     <>
+      {/* Callout Banner for 100% Prospectus Graduation Confirmations */}
+      {readyForGraduationCount > 0 && (
+        <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-emerald-950 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-600 shrink-0" />
+            <div className="text-xs">
+              <span className="font-bold text-emerald-900">
+                {readyForGraduationCount} {readyForGraduationCount === 1 ? "scholar has" : "scholars have"} completed
+                100% of their prospectus and need graduation confirmation.
+              </span>{" "}
+              <span className="text-muted-foreground hidden md:inline">
+                Review candidates to confirm and update their status to Graduated.
+              </span>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              onSelectTab("active-scholars");
+              onReviewGraduationCandidates?.();
+            }}
+            className="h-7.5 px-3 rounded-lg border-emerald-500/40 bg-white/90 hover:bg-white text-emerald-900 font-semibold text-xs shrink-0 gap-1.5 shadow-2xs"
+          >
+            <span>Review Candidates ({readyForGraduationCount})</span>
+            <ArrowRight className="size-3.5" />
+          </Button>
+        </div>
+      )}
       {/* Callout Banner for Pending Appeals */}
       {pendingAppealCount > 0 && activeTab !== "academic-appeals" && (
         <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-950 dark:text-rose-100 shadow-2xs">

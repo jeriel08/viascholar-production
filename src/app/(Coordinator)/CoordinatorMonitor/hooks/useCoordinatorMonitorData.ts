@@ -180,6 +180,9 @@ export function useCoordinatorMonitorData() {
     socket.on("deadline:updated", handleRefresh);
     socket.on("deadline:followup_sent", handleRefresh);
     socket.on("settings:academic_term_updated", handleRefresh);
+    socket.on("scholar:graduation_ready", handleRefresh);
+    socket.on("scholar:archived", handleRefresh);
+    socket.on("scholar:restored", handleRefresh);
 
     return () => {
       socket.off("baseline:submitted_for_review", handleRefresh);
@@ -204,6 +207,9 @@ export function useCoordinatorMonitorData() {
       socket.off("deadline:updated", handleRefresh);
       socket.off("deadline:followup_sent", handleRefresh);
       socket.off("settings:academic_term_updated", handleRefresh);
+      socket.off("scholar:graduation_ready", handleRefresh);
+      socket.off("scholar:archived", handleRefresh);
+      socket.off("scholar:restored", handleRefresh);
     };
   }, [socket, refreshAll]);
 

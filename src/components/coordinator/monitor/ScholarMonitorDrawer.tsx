@@ -1,6 +1,16 @@
 "use client";
 
-import { Archive, ArrowRight, Clock, ExternalLink, Mail, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  Archive,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  GraduationCap,
+  Mail,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -22,6 +32,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { useNotifications } from "@/contexts/NotificationContext";
 import { ApiError } from "@/lib/api";
 import {
   archiveReasonLabel,
@@ -48,7 +59,9 @@ export function ScholarMonitorDrawer({
   const pathname = usePathname();
   const [view, setView] = useState<"overview" | "history">("overview");
   const { showToast } = useToast();
+  const { refreshNotifications } = useNotifications();
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [graduationConfirmMode, setGraduationConfirmMode] = useState(false);
   const [archiveReason, setArchiveReason] = useState<ScholarArchiveReason>("GRADUATED");
   const [archiveNotes, setArchiveNotes] = useState("");
   const [archiving, setArchiving] = useState(false);
@@ -57,6 +70,7 @@ export function ScholarMonitorDrawer({
     if (open) {
       setView("overview");
       setConfirmArchive(false);
+      setGraduationConfirmMode(false);
       setArchiveReason("GRADUATED");
       setArchiveNotes("");
       setArchiving(false);
@@ -73,10 +87,17 @@ export function ScholarMonitorDrawer({
         archive_reason: archiveReason,
         archive_notes: archiveNotes.trim() || undefined,
       });
-      showToast("Scholar archived successfully.", "success");
+      showToast(
+        archiveReason === "GRADUATED" ? "Scholar status updated to Graduated!" : "Scholar archived successfully.",
+        "success",
+      );
       setConfirmArchive(false);
+      setGraduationConfirmMode(false);
       onOpenChange(false);
       onArchived?.();
+      if (archiveReason === "GRADUATED") {
+        void refreshNotifications();
+      }
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : "Failed to archive scholar.", "error");
       setConfirmArchive(false);
@@ -96,13 +117,58 @@ export function ScholarMonitorDrawer({
               </div>
               <div>
                 <SheetTitle className="text-base font-bold text-foreground">{scholar.name}</SheetTitle>
-                <p className="text-xs text-muted-foreground">{scholar.course}</p>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <p className="text-xs text-muted-foreground">{scholar.course}</p>
+                  {scholar.ready_for_graduation ? (
+                    <Badge className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 border-none text-[10px] font-bold px-2 py-0">
+                      <GraduationCap className="size-3" />
+                      100% Prospectus · Ready to Graduate
+                    </Badge>
+                  ) : (
+                    scholar.is_graduating && (
+                      <Badge className="inline-flex items-center gap-1 rounded-full bg-teal-50 text-[#0a4f42] border border-teal-200 text-[10px] font-semibold px-2 py-0">
+                        <GraduationCap className="size-3" />
+                        Graduating
+                      </Badge>
+                    )
+                  )}
+                </div>
               </div>
             </div>
           </SheetHeader>
 
           {view === "overview" ? (
             <div className="space-y-4">
+              {scholar.ready_for_graduation && (
+                <div className="rounded-xl border border-emerald-300 bg-emerald-50/90 p-3.5 space-y-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+                      <GraduationCap className="size-4" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-bold text-emerald-950">100% Prospectus Completed</p>
+                      <p className="text-[11px] leading-relaxed text-emerald-900/90">
+                        All curriculum subjects are passed/credited. Confirm graduation to update this scholar&apos;s
+                        status to Graduated.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setGraduationConfirmMode(true);
+                      setArchiveReason("GRADUATED");
+                      setArchiveNotes("Completed 100% of prospectus requirements.");
+                      setConfirmArchive(true);
+                    }}
+                    className="w-full h-8.5 gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                  >
+                    <CheckCircle2 className="size-3.5" />
+                    Confirm Graduation
+                  </Button>
+                </div>
+              )}
               <div className="space-y-2">
                 <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Current Standing
@@ -205,7 +271,12 @@ export function ScholarMonitorDrawer({
                   size="sm"
                   variant="outline"
                   className="w-full gap-1.5 text-xs h-9 text-bad border-bad/30 hover:bg-bad-bg"
-                  onClick={() => setConfirmArchive(true)}
+                  onClick={() => {
+                    setGraduationConfirmMode(false);
+                    setArchiveReason("GRADUATED");
+                    setArchiveNotes("");
+                    setConfirmArchive(true);
+                  }}
                   type="button"
                 >
                   <Archive className="w-4 h-4" />
@@ -289,33 +360,50 @@ export function ScholarMonitorDrawer({
         </SheetContent>
       </Sheet>
 
-      <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>
+      <AlertDialog
+        open={confirmArchive}
+        onOpenChange={(nextOpen) => {
+          setConfirmArchive(nextOpen);
+          if (!nextOpen) {
+            setGraduationConfirmMode(false);
+          }
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Archive {scholar.name}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {graduationConfirmMode ? `Confirm Graduation for ${scholar.name}?` : `Archive ${scholar.name}?`}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Archived scholars are hidden from active lists but never deleted. They keep all linked records, and the
-              action can be undone from the Archive page. Choose the reason for archiving.
+              {graduationConfirmMode
+                ? "This scholar has completed 100% of their prospectus subjects. Confirming updates their status to Graduated, moves them to the Graduates directory, and notifies them."
+                : "Archived scholars are hidden from active lists but never deleted. They keep all linked records, and the action can be undone from the Archive page. Choose the reason for archiving."}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
           <div className="space-y-3 py-1">
-            <Select value={archiveReason} onValueChange={(value) => setArchiveReason(value as ScholarArchiveReason)}>
-              <SelectTrigger aria-label="Archive reason" className="h-10 text-sm w-full">
-                <SelectValue placeholder="Select a reason" />
-              </SelectTrigger>
-              <SelectContent>
-                {SCHOLAR_ARCHIVE_REASONS.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {archiveReasonLabel(r)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {!graduationConfirmMode && (
+              <Select value={archiveReason} onValueChange={(value) => setArchiveReason(value as ScholarArchiveReason)}>
+                <SelectTrigger aria-label="Archive reason" className="h-10 text-sm w-full">
+                  <SelectValue placeholder="Select a reason" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SCHOLAR_ARCHIVE_REASONS.map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {archiveReasonLabel(r)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <Textarea
               value={archiveNotes}
               onChange={(e) => setArchiveNotes(e.target.value)}
-              placeholder="Optional note (e.g. graduated in June 2026)"
+              placeholder={
+                graduationConfirmMode
+                  ? "Optional graduation note (e.g. Completed BSIT curriculum, Batch 2026)"
+                  : "Optional note (e.g. graduated in June 2026)"
+              }
               className="text-sm resize-none min-h-[70px]"
             />
           </div>
@@ -325,9 +413,19 @@ export function ScholarMonitorDrawer({
             <AlertDialogAction
               onClick={handleArchive}
               disabled={archiving}
-              className="bg-navy text-white hover:bg-navy/90"
+              className={
+                graduationConfirmMode
+                  ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                  : "bg-navy text-white hover:bg-navy/90"
+              }
             >
-              {archiving ? "Archiving..." : "Confirm Archive"}
+              {archiving
+                ? graduationConfirmMode
+                  ? "Confirming..."
+                  : "Archiving..."
+                : graduationConfirmMode
+                  ? "Confirm Graduation"
+                  : "Confirm Archive"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

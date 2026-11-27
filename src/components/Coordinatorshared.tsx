@@ -663,6 +663,11 @@ export interface ActiveScholar {
   name: string;
   initials: string;
   course: string;
+  year_level?: number;
+  is_graduating?: boolean;
+  ready_for_graduation?: boolean;
+  prospectus_completion_pct?: number;
+  max_curriculum_year?: number;
   gwa: number;
   trend: "up" | "down";
   docs: string;

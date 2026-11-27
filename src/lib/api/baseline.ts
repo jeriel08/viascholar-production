@@ -482,6 +482,10 @@ export interface CoordinatorScholarDetails {
     total_disbursements: number;
     total_disbursed_amount: number;
     settled_disbursed_amount: number;
+    prospectus_completion_pct?: number;
+    max_curriculum_year?: number;
+    is_graduating?: boolean;
+    ready_for_graduation?: boolean;
   };
 }
 

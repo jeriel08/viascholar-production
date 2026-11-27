@@ -81,6 +81,7 @@ export default function CoordinatorMonitorPage() {
   ).length;
   const pendingShiftCount = changeRequestItems.filter((i) => i.status === "PENDING_GRANTOR").length;
   const overdueDeadlineCount = deadlineCompliance?.summary.overdue_count ?? 0;
+  const readyForGraduationCount = activeScholars.filter((s) => s.ready_for_graduation).length;
 
   // Filter config shown in the header, swapped per active tab
   const headerFilter: HeaderFilterProps | undefined = useMemo(() => {
@@ -93,6 +94,10 @@ export default function CoordinatorMonitorPage() {
         onClear: () => setHealthFilter("ALL"),
         options: [
           { value: "ALL", label: `All Standings (${activeScholars.length})` },
+          ...(readyForGraduationCount > 0
+            ? [{ value: "ready_for_graduation", label: `Ready for Graduation (${readyForGraduationCount})` }]
+            : []),
+          { value: "graduating", label: "Graduating Cohort" },
           { value: "good", label: "On Track" },
           { value: "warn", label: "Needs Attention / Probation" },
           { value: "bad", label: "Action Required" },
@@ -163,6 +168,7 @@ export default function CoordinatorMonitorPage() {
     baselineFilter,
     enrollmentFilter,
     activeScholars.length,
+    readyForGraduationCount,
     baselineItems,
     enrollmentItems,
   ]);
@@ -180,8 +186,13 @@ export default function CoordinatorMonitorPage() {
           pendingEnrollmentCount={pendingEnrollmentCount}
           pendingGradeDocCount={pendingGradeDocCount}
           overdueDeadlineCount={overdueDeadlineCount}
+          readyForGraduationCount={readyForGraduationCount}
           activeTab={activeTab}
           onSelectTab={setActiveTab}
+          onReviewGraduationCandidates={() => {
+            setActiveTab("active-scholars");
+            setHealthFilter("ready_for_graduation");
+          }}
         />
 
         {/* Main 5 Tabs */}
@@ -197,6 +208,15 @@ export default function CoordinatorMonitorPage() {
                 <Badge variant="secondary" className="ml-1 h-4.5 min-w-4.5 rounded-full px-1 text-[10px] font-bold">
                   {activeScholars.length}
                 </Badge>
+              )}
+              {readyForGraduationCount > 0 && (
+                <span
+                  title={`${readyForGraduationCount} awaiting graduation confirmation`}
+                  className="inline-flex h-4.5 min-w-4.5 items-center justify-center gap-0.5 rounded-full bg-emerald-600 px-1.5 text-[10px] font-bold text-white"
+                >
+                  <GraduationCap className="size-2.5" />
+                  {readyForGraduationCount}
+                </span>
               )}
             </TabsTrigger>
             <TabsTrigger

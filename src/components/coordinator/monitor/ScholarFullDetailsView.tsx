@@ -23,12 +23,22 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DocumentVerifyDialog } from "@/app/(Coordinator)/CoordinatorApplicants/components/DocumentVerifyDialog";
 import { CurriculumMetricsSummary } from "@/app/(Students)/(Scholar)/scholarProspectus/components/CurriculumMetricsSummary";
 import { GradingSystemCard } from "@/app/(Students)/(Scholar)/scholarProspectus/components/GradingSystemCard";
 import { ProspectusChecklistTable } from "@/app/(Students)/(Scholar)/scholarProspectus/components/ProspectusChecklistTable";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,6 +47,9 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { useNotifications } from "@/contexts/NotificationContext";
+import { archiveScholar } from "@/lib/api/archive";
 import {
   type CoordinatorScholarDetails,
   getCoordinatorScholarDetails,
@@ -144,6 +157,16 @@ export function ScholarFullDetailsView({
   } | null>(null);
   const [verifyTargetDoc, setVerifyTargetDoc] = useState<ScholarDocument | null>(null);
   const [verifyingDocId, setVerifyingDocId] = useState<number | null>(null);
+  const [actionParam, setActionParam] = useState<string | null>(null);
+  const [confirmGradOpen, setConfirmGradOpen] = useState(false);
+  const [gradNotes, setGradNotes] = useState("Completed 100% of prospectus requirements.");
+  const [confirmingGrad, setConfirmingGrad] = useState(false);
+  const autoPromptHandledRef = useRef(false);
+  const { refreshNotifications } = useNotifications();
+
+  useEffect(() => {
+    setActionParam(new URLSearchParams(window.location.search).get("action"));
+  }, []);
 
   const loadDetails = useCallback(async () => {
     if (!Number.isInteger(scholarProfileId) || scholarProfileId <= 0) {
@@ -168,6 +191,37 @@ export function ScholarFullDetailsView({
   useEffect(() => {
     void loadDetails();
   }, [loadDetails]);
+
+  useEffect(() => {
+    if (
+      actionParam === "confirm-graduation" &&
+      details &&
+      details.metrics.ready_for_graduation &&
+      !details.scholar_profile.archived_at &&
+      !autoPromptHandledRef.current
+    ) {
+      autoPromptHandledRef.current = true;
+      setConfirmGradOpen(true);
+    }
+  }, [actionParam, details]);
+
+  const handleConfirmGraduation = async () => {
+    if (!details || confirmingGrad) return;
+    try {
+      setConfirmingGrad(true);
+      await archiveScholar(details.scholar_profile.profile_id, {
+        archive_reason: "GRADUATED",
+        archive_notes: gradNotes.trim() || undefined,
+      });
+      toast.success("Scholar status updated to Graduated!");
+      setConfirmGradOpen(false);
+      await Promise.all([loadDetails(), refreshNotifications()]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to confirm scholar graduation.");
+    } finally {
+      setConfirmingGrad(false);
+    }
+  };
 
   const filteredDocuments = useMemo(() => {
     const docs = details?.documents ?? [];
@@ -326,6 +380,43 @@ export function ScholarFullDetailsView({
         </Button>
       </div>
 
+      {/* Graduation Confirmation Banner (Option A) */}
+      {!profile.archived_at && metrics.ready_for_graduation && (
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50/90 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-start gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
+              <GraduationCap className="size-5" />
+            </div>
+            <div className="space-y-0.5">
+              <h2 className="text-sm font-bold text-emerald-950">
+                100% Prospectus Completed — Graduation Confirmation Needed
+              </h2>
+              <p className="text-xs text-emerald-900/90 leading-relaxed">
+                {fullName} has completed all curriculum requirements ({metrics.credited_units} / {metrics.total_units}{" "}
+                units). Confirm graduation to update their scholarship status to Graduated.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            onClick={() => setConfirmGradOpen(true)}
+            className="h-9.5 px-4 gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0"
+          >
+            <CheckCircle2 className="size-4" />
+            Confirm Graduation
+          </Button>
+        </div>
+      )}
+
+      {profile.archived_at && profile.archive_reason === "GRADUATED" && actionParam === "confirm-graduation" && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 flex items-center gap-2.5 text-xs text-emerald-900">
+          <CheckCircle2 className="size-4 text-emerald-700 shrink-0" />
+          <span className="font-medium">
+            This scholar has already been marked as <strong>Graduated</strong> and moved to the Graduates directory.
+          </span>
+        </div>
+      )}
+
       {/* Scholar Profile Header Card */}
       <Card className="overflow-hidden border-border shadow-sm bg-white py-0 gap-0">
         <div
@@ -353,8 +444,8 @@ export function ScholarFullDetailsView({
               <div className="pt-1 sm:pt-15">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-xl sm:text-2xl font-bold text-foreground">{fullName}</h1>
-                  {profile.archived_at &&
-                    (profile.archive_reason === "GRADUATED" ? (
+                  {profile.archived_at ? (
+                    profile.archive_reason === "GRADUATED" ? (
                       <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
                         Graduated
                       </Badge>
@@ -362,7 +453,18 @@ export function ScholarFullDetailsView({
                       <Badge variant="outline" className="bg-slate-100 text-slate-700 border-slate-300">
                         Archived
                       </Badge>
-                    ))}
+                    )
+                  ) : metrics.ready_for_graduation ? (
+                    <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
+                      Ready to Graduate
+                    </Badge>
+                  ) : (
+                    metrics.is_graduating && (
+                      <Badge variant="outline" className="bg-teal-50 text-[#0a4f42] border-teal-200">
+                        Graduating
+                      </Badge>
+                    )
+                  )}
                 </div>
                 <p className="text-sm text-muted-foreground mt-0.5">
                   {profile.course_of_study || "Course not specified"}
@@ -1083,6 +1185,43 @@ export function ScholarFullDetailsView({
           void loadDetails();
         }}
       />
+
+      {/* Graduation Confirmation Dialog */}
+      <AlertDialog open={confirmGradOpen} onOpenChange={setConfirmGradOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Graduation for {fullName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {fullName} has completed 100% of their curriculum subjects ({metrics.credited_units} /{" "}
+              {metrics.total_units} units). Confirming will update their status to Graduated, move them to the Graduates
+              directory, and send them a graduation notification.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="py-1">
+            <Textarea
+              value={gradNotes}
+              onChange={(e) => setGradNotes(e.target.value)}
+              placeholder="Optional graduation note (e.g. Completed BSIT curriculum, Batch 2026)"
+              className="text-sm resize-none min-h-[70px]"
+            />
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={confirmingGrad}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void handleConfirmGraduation();
+              }}
+              disabled={confirmingGrad}
+              className="bg-emerald-600 text-white hover:bg-emerald-700"
+            >
+              {confirmingGrad ? "Confirming..." : "Confirm Graduation"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

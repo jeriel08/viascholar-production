@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, BookOpen, FileCheck, HeartHandshake, Users } from "lucide-react";
+import { ArrowLeftRight, BookOpen, FileCheck, GraduationCap, HeartHandshake, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActiveScholarsTab } from "@/app/(Coordinator)/CoordinatorMonitor/components/ActiveScholarsTab";
 import { BaselineAuditsTab } from "@/app/(Coordinator)/CoordinatorMonitor/components/BaselineAuditsTab";
@@ -24,6 +24,7 @@ import { useGrantorMonitorData } from "./hooks/useGrantorMonitorData";
 export default function GrantorMonitorPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("active-scholars");
+  const [healthFilter, setHealthFilter] = useState("ALL");
 
   // Selection & drawer states
   const [selectedScholar, setSelectedScholar] = useState<ActiveScholar | null>(null);
@@ -68,6 +69,7 @@ export default function GrantorMonitorPage() {
 
   const pendingAppealCount = appealItems.filter((i) => i.appeal_status === "PENDING_GRANTOR").length;
   const pendingShiftCount = changeRequestItems.filter((i) => i.status === "PENDING_GRANTOR").length;
+  const readyForGraduationCount = activeScholars.filter((s) => s.ready_for_graduation).length;
 
   return (
     <div className="min-h-full bg-[#faf8f5]">
@@ -82,8 +84,13 @@ export default function GrantorMonitorPage() {
           pendingAuditCount={pendingAuditCount}
           pendingAppealCount={pendingAppealCount}
           pendingShiftCount={pendingShiftCount}
+          readyForGraduationCount={readyForGraduationCount}
           activeTab={activeTab}
           onSelectTab={setActiveTab}
+          onReviewGraduationCandidates={() => {
+            setActiveTab("active-scholars");
+            setHealthFilter("ready_for_graduation");
+          }}
         />
 
         {/* Main 5 Tabs */}
@@ -95,6 +102,15 @@ export default function GrantorMonitorPage() {
               {!loadingActiveScholars && activeScholars.length > 0 && (
                 <Badge variant="secondary" className="ml-1 h-5 rounded-full px-1.5 text-[10px]">
                   {activeScholars.length}
+                </Badge>
+              )}
+              {readyForGraduationCount > 0 && (
+                <Badge
+                  title={`${readyForGraduationCount} awaiting graduation confirmation`}
+                  className="ml-0.5 h-5 gap-0.5 rounded-full bg-emerald-600 px-1.5 text-[10px] text-white"
+                >
+                  <GraduationCap className="size-3" />
+                  {readyForGraduationCount}
                 </Badge>
               )}
             </TabsTrigger>
@@ -137,13 +153,30 @@ export default function GrantorMonitorPage() {
           </TabsList>
 
           {/* Tab 1: Active Scholars Directory */}
-          <TabsContent value="active-scholars">
+          <TabsContent value="active-scholars" className="space-y-3">
+            {healthFilter === "ready_for_graduation" && (
+              <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs text-emerald-900">
+                <span className="font-semibold flex items-center gap-1.5">
+                  <GraduationCap className="size-4 text-emerald-700" />
+                  Showing scholars ready for graduation confirmation ({readyForGraduationCount})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHealthFilter("ALL")}
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  <X className="size-3.5" />
+                  Show All
+                </button>
+              </div>
+            )}
             <ActiveScholarsTab
               scholars={activeScholars}
               loading={loadingActiveScholars}
               loadError={activeScholarsError}
               onRetry={fetchActiveScholars}
               searchQuery={searchQuery}
+              healthFilter={healthFilter}
               onSelectScholar={(sch) => {
                 setSelectedScholar(sch);
                 setOpenMonitorDrawer(true);

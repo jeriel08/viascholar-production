@@ -163,6 +163,9 @@ export function useStaffBadges(opts: { includeApplicants: boolean; role?: Sideba
   useSocketEvent("program:created", scheduleForcedRefresh);
   useSocketEvent("program:updated", scheduleForcedRefresh);
   useSocketEvent("program:deleted", scheduleForcedRefresh);
+  useSocketEvent("scholar:graduation_ready", scheduleForcedRefresh);
+  useSocketEvent("scholar:archived", scheduleForcedRefresh);
+  useSocketEvent("scholar:restored", scheduleForcedRefresh);
 
   return {
     applicants: badges.applicants != null && badges.applicants > 0 ? badges.applicants : undefined,
