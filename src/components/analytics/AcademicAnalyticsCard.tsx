@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Award,
   CheckCircle2,
+  ChevronRight,
   FileSpreadsheet,
   GraduationCap,
   Sparkles,
@@ -14,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { AcademicAspectData } from "@/lib/api/analytics";
+import type { AnalyticsDrilldownSelection } from "./AnalyticsDrilldownDrawer";
 
 interface AcademicAnalyticsCardProps {
   data: AcademicAspectData;
@@ -21,6 +23,7 @@ interface AcademicAnalyticsCardProps {
   termLabel: string;
   globalThreshold: number;
   onExplain: (chartType: string, title: string, metrics: Record<string, unknown>) => void;
+  onSelectMetric?: (selection: AnalyticsDrilldownSelection) => void;
 }
 
 export function AcademicAnalyticsCard({
@@ -29,6 +32,7 @@ export function AcademicAnalyticsCard({
   termLabel,
   globalThreshold,
   onExplain,
+  onSelectMetric,
 }: AcademicAnalyticsCardProps) {
   const handleExplain = () => {
     onExplain("ACADEMIC_COMPLIANCE_SUMMARY", "Academic & Retention Compliance Overview", {
@@ -87,7 +91,11 @@ export function AcademicAnalyticsCard({
         {/* The 3 Core Academic Metric Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* 1. Unsubmitted Grades */}
-          <div className="rounded-xl border border-line/70 bg-[#FAF8F5]/80 p-4 space-y-3 relative overflow-hidden">
+          <button
+            type="button"
+            onClick={() => onSelectMetric?.({ kind: "UNSUBMITTED_GRADES" })}
+            className="group text-left w-full rounded-xl border border-line/70 bg-[#FAF8F5]/80 p-4 space-y-3 relative overflow-hidden cursor-pointer transition-all hover:border-rose-400/70 hover:bg-white hover:shadow-sm hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+          >
             <div className="absolute top-0 left-0 h-1 w-full bg-rose-500" />
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -100,15 +108,13 @@ export function AcademicAnalyticsCard({
             </div>
 
             <div className="flex items-baseline justify-between">
-              <span className="text-3xl font-black text-rose-700 tracking-tight">
-                {data.unsubmittedGradesPercent}%
-              </span>
+              <span className="text-3xl font-black text-rose-700 tracking-tight">{data.unsubmittedGradesPercent}%</span>
               <span className="text-xs font-semibold text-muted-foreground">
                 {data.unsubmittedGradesCount} of {data.totalScholarsCount} Scholars
               </span>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="h-2 w-full rounded-full bg-white border border-line/60 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-rose-500 transition-all"
@@ -116,13 +122,23 @@ export function AcademicAnalyticsCard({
                 />
               </div>
               <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                <span>{data.submittedGradesPercent}% Submitted ({data.submittedGradesCount})</span>
+                <span>
+                  {data.submittedGradesPercent}% Submitted ({data.submittedGradesCount})
+                </span>
+                <span className="inline-flex items-center gap-0.5 font-semibold text-rose-700 opacity-80 group-hover:opacity-100">
+                  View list
+                  <ChevronRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+                </span>
               </div>
             </div>
-          </div>
+          </button>
 
           {/* 2. Not Enrolled Yet */}
-          <div className="rounded-xl border border-line/70 bg-[#FAF8F5]/80 p-4 space-y-3 relative overflow-hidden">
+          <button
+            type="button"
+            onClick={() => onSelectMetric?.({ kind: "NOT_ENROLLED" })}
+            className="group text-left w-full rounded-xl border border-line/70 bg-[#FAF8F5]/80 p-4 space-y-3 relative overflow-hidden cursor-pointer transition-all hover:border-amber-400/70 hover:bg-white hover:shadow-sm hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40"
+          >
             <div className="absolute top-0 left-0 h-1 w-full bg-amber-500" />
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -135,15 +151,13 @@ export function AcademicAnalyticsCard({
             </div>
 
             <div className="flex items-baseline justify-between">
-              <span className="text-3xl font-black text-amber-700 tracking-tight">
-                {data.notEnrolledPercent}%
-              </span>
+              <span className="text-3xl font-black text-amber-700 tracking-tight">{data.notEnrolledPercent}%</span>
               <span className="text-xs font-semibold text-muted-foreground">
                 {data.notEnrolledCount} of {data.totalScholarsCount} Scholars
               </span>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="h-2 w-full rounded-full bg-white border border-line/60 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-amber-500 transition-all"
@@ -151,13 +165,23 @@ export function AcademicAnalyticsCard({
                 />
               </div>
               <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                <span>{data.enrolledPercent}% Enrolled ({data.enrolledCount})</span>
+                <span>
+                  {data.enrolledPercent}% Enrolled ({data.enrolledCount})
+                </span>
+                <span className="inline-flex items-center gap-0.5 font-semibold text-amber-700 opacity-80 group-hover:opacity-100">
+                  View list
+                  <ChevronRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+                </span>
               </div>
             </div>
-          </div>
+          </button>
 
           {/* 3. Graduating Scholars */}
-          <div className="rounded-xl border border-line/70 bg-[#FAF8F5]/80 p-4 space-y-3 relative overflow-hidden">
+          <button
+            type="button"
+            onClick={() => onSelectMetric?.({ kind: "GRADUATING" })}
+            className="group text-left w-full rounded-xl border border-line/70 bg-[#FAF8F5]/80 p-4 space-y-3 relative overflow-hidden cursor-pointer transition-all hover:border-[#0a4f42]/50 hover:bg-white hover:shadow-sm hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a4f42]/40"
+          >
             <div className="absolute top-0 left-0 h-1 w-full bg-[#0a4f42]" />
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -170,15 +194,13 @@ export function AcademicAnalyticsCard({
             </div>
 
             <div className="flex items-baseline justify-between">
-              <span className="text-3xl font-black text-[#0a4f42] tracking-tight">
-                {data.graduatingPercent}%
-              </span>
+              <span className="text-3xl font-black text-[#0a4f42] tracking-tight">{data.graduatingPercent}%</span>
               <span className="text-xs font-semibold text-muted-foreground">
                 {data.graduatingCount} of {data.totalScholarsCount} Scholars
               </span>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="h-2 w-full rounded-full bg-white border border-line/60 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#0a4f42] transition-all"
@@ -186,10 +208,16 @@ export function AcademicAnalyticsCard({
                 />
               </div>
               <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                <span>{data.undergradPercent}% Undergraduates ({data.undergradCount})</span>
+                <span>
+                  {data.undergradPercent}% Undergraduates ({data.undergradCount})
+                </span>
+                <span className="inline-flex items-center gap-0.5 font-semibold text-[#0a4f42] opacity-80 group-hover:opacity-100">
+                  View list
+                  <ChevronRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+                </span>
               </div>
             </div>
-          </div>
+          </button>
         </div>
 
         {/* 2 Suggested Metrics: Academic Standing & Year-Level Distribution */}
@@ -201,53 +229,57 @@ export function AcademicAnalyticsCard({
                 <Award className="size-4 text-[#0a4f42]" />
                 <span className="text-xs font-bold text-[#14213a]">Academic Standing & Retention</span>
               </div>
-              <span className="text-[10px] text-muted-foreground">
-                Retention mark: {globalThreshold}%
-              </span>
+              <span className="text-[10px] text-muted-foreground">Retention mark: {globalThreshold}%</span>
             </div>
 
             <div className="grid grid-cols-3 gap-2 pt-1 text-center">
               {/* Good Standing */}
-              <div className="p-2.5 rounded-lg border border-line/60 bg-[#FAF8F5]/60 space-y-1">
+              <button
+                type="button"
+                onClick={() => onSelectMetric?.({ kind: "STANDING_GOOD" })}
+                className="group p-2.5 rounded-lg border border-line/60 bg-[#FAF8F5]/60 space-y-1 cursor-pointer transition-all hover:border-[#0a4f42]/50 hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a4f42]/30"
+              >
                 <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-[#0a4f42]">
                   <CheckCircle2 className="size-3.5" />
                   <span>Good Standing</span>
                 </div>
-                <p className="text-lg font-black text-[#0a4f42]">
-                  {data.standingBreakdown.goodStandingCount}
-                </p>
+                <p className="text-lg font-black text-[#0a4f42]">{data.standingBreakdown.goodStandingCount}</p>
                 <p className="text-[10px] text-muted-foreground">
                   {data.standingBreakdown.goodStandingPercent}% meeting criteria
                 </p>
-              </div>
+              </button>
 
               {/* On Probation */}
-              <div className="p-2.5 rounded-lg border border-line/60 bg-[#FAF8F5]/60 space-y-1">
+              <button
+                type="button"
+                onClick={() => onSelectMetric?.({ kind: "STANDING_PROBATION" })}
+                className="group p-2.5 rounded-lg border border-line/60 bg-[#FAF8F5]/60 space-y-1 cursor-pointer transition-all hover:border-amber-400/70 hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/30"
+              >
                 <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-amber-700">
                   <AlertTriangle className="size-3.5" />
                   <span>On Watch</span>
                 </div>
-                <p className="text-lg font-black text-amber-700">
-                  {data.standingBreakdown.probationCount}
-                </p>
+                <p className="text-lg font-black text-amber-700">{data.standingBreakdown.probationCount}</p>
                 <p className="text-[10px] text-muted-foreground">
                   {data.standingBreakdown.probationPercent}% on probation
                 </p>
-              </div>
+              </button>
 
               {/* At Risk / Disqualified */}
-              <div className="p-2.5 rounded-lg border border-line/60 bg-[#FAF8F5]/60 space-y-1">
+              <button
+                type="button"
+                onClick={() => onSelectMetric?.({ kind: "STANDING_AT_RISK" })}
+                className="group p-2.5 rounded-lg border border-line/60 bg-[#FAF8F5]/60 space-y-1 cursor-pointer transition-all hover:border-rose-400/70 hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/30"
+              >
                 <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-rose-700">
                   <AlertTriangle className="size-3.5" />
                   <span>At Risk / Disqualified</span>
                 </div>
-                <p className="text-lg font-black text-rose-700">
-                  {data.standingBreakdown.flaggedCount}
-                </p>
+                <p className="text-lg font-black text-rose-700">{data.standingBreakdown.flaggedCount}</p>
                 <p className="text-[10px] text-muted-foreground">
                   {data.standingBreakdown.flaggedPercent}% below mark or disqualified
                 </p>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -258,38 +290,37 @@ export function AcademicAnalyticsCard({
                 <UserCheck className="size-4 text-[#14213a]" />
                 <span className="text-xs font-bold text-[#14213a]">Year-Level Distribution</span>
               </div>
-              <span className="text-[10px] text-muted-foreground">
-                Total: {data.totalScholarsCount} Scholars
-              </span>
+              <span className="text-[10px] text-muted-foreground">Total: {data.totalScholarsCount} Scholars</span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-center">
               {data.yearLevelBreakdown.map((item) => {
                 const isSeniorOrAdvanced = item.yearLevel >= 4 && item.count > 0;
                 return (
-                  <div
+                  <button
                     key={item.yearLevel}
-                    className={`p-2 rounded-lg border space-y-0.5 ${
+                    type="button"
+                    onClick={() =>
+                      onSelectMetric?.({
+                        kind: "YEAR_LEVEL",
+                        yearLevel: item.yearLevel,
+                        label: item.label,
+                      })
+                    }
+                    className={`p-2 rounded-lg border space-y-0.5 cursor-pointer transition-all hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a4f42]/30 ${
                       isSeniorOrAdvanced
-                        ? "border-emerald-300 bg-emerald-50/50"
-                        : "border-line/60 bg-[#FAF8F5]/60"
+                        ? "border-emerald-300 bg-emerald-50/50 hover:border-[#0a4f42]/60 hover:bg-emerald-50"
+                        : "border-line/60 bg-[#FAF8F5]/60 hover:border-[#14213a]/40 hover:bg-white"
                     }`}
                   >
-                    <p
-                      className="text-[10px] font-bold text-[#14213a] leading-tight truncate"
-                      title={item.label}
-                    >
+                    <p className="text-[10px] font-bold text-[#14213a] leading-tight truncate" title={item.label}>
                       {item.label}
                     </p>
-                    <p
-                      className={`text-base font-black ${
-                        isSeniorOrAdvanced ? "text-[#0a4f42]" : "text-[#14213a]"
-                      }`}
-                    >
+                    <p className={`text-base font-black ${isSeniorOrAdvanced ? "text-[#0a4f42]" : "text-[#14213a]"}`}>
                       {item.count}
                     </p>
                     <p className="text-[10px] text-muted-foreground">{item.pct}%</p>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -310,4 +341,3 @@ export function AcademicAnalyticsCard({
     </Card>
   );
 }
-

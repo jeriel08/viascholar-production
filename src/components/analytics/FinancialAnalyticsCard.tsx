@@ -1,16 +1,18 @@
 "use client";
 
-import { CheckCircle2, Clock, DollarSign, Sparkles, TrendingUp, Users } from "lucide-react";
+import { CheckCircle2, ChevronRight, Clock, DollarSign, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { FinancialAspectData } from "@/lib/api/analytics";
+import type { AnalyticsDrilldownSelection } from "./AnalyticsDrilldownDrawer";
 
 interface FinancialAnalyticsCardProps {
   data: FinancialAspectData;
   narrative?: string;
   termLabel: string;
   onExplain: (chartType: string, title: string, metrics: Record<string, unknown>) => void;
+  onSelectMetric?: (selection: AnalyticsDrilldownSelection) => void;
 }
 
 export function FinancialAnalyticsCard({
@@ -18,6 +20,7 @@ export function FinancialAnalyticsCard({
   narrative,
   termLabel,
   onExplain,
+  onSelectMetric,
 }: FinancialAnalyticsCardProps) {
   const formatPhp = (val: number) => {
     return new Intl.NumberFormat("en-PH", {
@@ -56,9 +59,7 @@ export function FinancialAnalyticsCard({
                 {termLabel}
               </Badge>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Disbursement progress & semester imbursement summary
-            </p>
+            <p className="text-[11px] text-muted-foreground">Disbursement progress & semester imbursement summary</p>
           </div>
         </div>
 
@@ -79,7 +80,11 @@ export function FinancialAnalyticsCard({
         {/* Core Percentage Breakdown: Disbursed vs Undisbursed Scholars */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* 1. Given Disbursement */}
-          <div className="rounded-xl border border-line/70 bg-[#FAF8F5]/80 p-4 space-y-3 relative overflow-hidden">
+          <button
+            type="button"
+            onClick={() => onSelectMetric?.({ kind: "DISBURSED" })}
+            className="group text-left w-full rounded-xl border border-line/70 bg-[#FAF8F5]/80 p-4 space-y-3 relative overflow-hidden cursor-pointer transition-all hover:border-[#0a4f42]/50 hover:bg-white hover:shadow-sm hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a4f42]/40"
+          >
             <div className="absolute top-0 left-0 h-1 w-full bg-[#0a4f42]" />
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -92,29 +97,35 @@ export function FinancialAnalyticsCard({
             </div>
 
             <div className="flex items-baseline justify-between">
-              <span className="text-3xl font-black text-[#0a4f42] tracking-tight">
-                {data.disbursedPercent}%
-              </span>
+              <span className="text-3xl font-black text-[#0a4f42] tracking-tight">{data.disbursedPercent}%</span>
               <span className="text-xs font-semibold text-muted-foreground">
                 {data.disbursedCount} of {data.totalScholarsCount} Scholars
               </span>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="h-2 w-full rounded-full bg-white border border-line/60 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#0a4f42] transition-all"
                   style={{ width: `${Math.min(100, data.disbursedPercent)}%` }}
                 />
               </div>
-              <p className="text-[10px] text-muted-foreground">
-                Scholars who have officially received their scholarship check / funds
-              </p>
+              <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                <span>Scholars who have officially received their scholarship check / funds</span>
+                <span className="inline-flex items-center gap-0.5 shrink-0 font-semibold text-[#0a4f42] opacity-80 group-hover:opacity-100">
+                  View list
+                  <ChevronRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </div>
             </div>
-          </div>
+          </button>
 
           {/* 2. Not Given Disbursement */}
-          <div className="rounded-xl border border-line/70 bg-[#FAF8F5]/80 p-4 space-y-3 relative overflow-hidden">
+          <button
+            type="button"
+            onClick={() => onSelectMetric?.({ kind: "UNDISBURSED" })}
+            className="group text-left w-full rounded-xl border border-line/70 bg-[#FAF8F5]/80 p-4 space-y-3 relative overflow-hidden cursor-pointer transition-all hover:border-amber-400/70 hover:bg-white hover:shadow-sm hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40"
+          >
             <div className="absolute top-0 left-0 h-1 w-full bg-amber-500" />
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -127,26 +138,28 @@ export function FinancialAnalyticsCard({
             </div>
 
             <div className="flex items-baseline justify-between">
-              <span className="text-3xl font-black text-amber-700 tracking-tight">
-                {data.undisbursedPercent}%
-              </span>
+              <span className="text-3xl font-black text-amber-700 tracking-tight">{data.undisbursedPercent}%</span>
               <span className="text-xs font-semibold text-muted-foreground">
                 {data.undisbursedCount} of {data.totalScholarsCount} Scholars
               </span>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="h-2 w-full rounded-full bg-white border border-line/60 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-amber-500 transition-all"
                   style={{ width: `${Math.min(100, data.undisbursedPercent)}%` }}
                 />
               </div>
-              <p className="text-[10px] text-muted-foreground">
-                Pending authorization or waiting for late Statement of Account (SOA) submissions
-              </p>
+              <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                <span>Pending authorization or waiting for late Statement of Account (SOA) submissions</span>
+                <span className="inline-flex items-center gap-0.5 shrink-0 font-semibold text-amber-700 opacity-80 group-hover:opacity-100">
+                  View list
+                  <ChevronRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </div>
             </div>
-          </div>
+          </button>
         </div>
 
         {/* Semester Imbursement Summary (Total to Imburse, Disbursed, Pending) */}
@@ -160,37 +173,48 @@ export function FinancialAnalyticsCard({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* Total Imbursement */}
-            <div className="p-3 rounded-lg border border-line/60 bg-[#FAF8F5]/50 space-y-1">
-              <span className="text-[10px] font-semibold text-muted-foreground uppercase">
-                Total to Imburse
-              </span>
+            <button
+              type="button"
+              onClick={() => onSelectMetric?.({ kind: "TOTAL_IMBURSEMENT" })}
+              className="group text-left w-full p-3 rounded-lg border border-line/60 bg-[#FAF8F5]/50 space-y-1 cursor-pointer transition-all hover:border-[#14213a]/40 hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213a]/30"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold text-muted-foreground uppercase">Total to Imburse</span>
+                <ChevronRight className="size-3 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+              </div>
               <p className="text-lg font-black text-[#14213a] tabular-nums">
                 {formatPhp(data.totalSemesterAssessment)}
               </p>
               <p className="text-[10px] text-muted-foreground">Approved tuition & school fees</p>
-            </div>
+            </button>
 
             {/* Total Disbursed */}
-            <div className="p-3 rounded-lg border border-line/60 bg-[#FAF8F5]/50 space-y-1">
-              <span className="text-[10px] font-semibold text-[#0a4f42] uppercase">
-                Disbursed to Date
-              </span>
-              <p className="text-lg font-black text-[#0a4f42] tabular-nums">
-                {formatPhp(data.totalDisbursedAmount)}
-              </p>
+            <button
+              type="button"
+              onClick={() => onSelectMetric?.({ kind: "DISBURSED_AMOUNT" })}
+              className="group text-left w-full p-3 rounded-lg border border-line/60 bg-[#FAF8F5]/50 space-y-1 cursor-pointer transition-all hover:border-[#0a4f42]/50 hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a4f42]/30"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold text-[#0a4f42] uppercase">Disbursed to Date</span>
+                <ChevronRight className="size-3 text-[#0a4f42] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+              </div>
+              <p className="text-lg font-black text-[#0a4f42] tabular-nums">{formatPhp(data.totalDisbursedAmount)}</p>
               <p className="text-[10px] text-muted-foreground">Released to institutions/scholars</p>
-            </div>
+            </button>
 
             {/* Remaining Pending */}
-            <div className="p-3 rounded-lg border border-line/60 bg-[#FAF8F5]/50 space-y-1">
-              <span className="text-[10px] font-semibold text-amber-700 uppercase">
-                Pending Imbursement
-              </span>
-              <p className="text-lg font-black text-amber-700 tabular-nums">
-                {formatPhp(data.totalPendingAmount)}
-              </p>
+            <button
+              type="button"
+              onClick={() => onSelectMetric?.({ kind: "PENDING_IMBURSEMENT" })}
+              className="group text-left w-full p-3 rounded-lg border border-line/60 bg-[#FAF8F5]/50 space-y-1 cursor-pointer transition-all hover:border-amber-400/70 hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/30"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold text-amber-700 uppercase">Pending Imbursement</span>
+                <ChevronRight className="size-3 text-amber-700 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+              </div>
+              <p className="text-lg font-black text-amber-700 tabular-nums">{formatPhp(data.totalPendingAmount)}</p>
               <p className="text-[10px] text-muted-foreground">Awaiting release or late SOA review</p>
-            </div>
+            </button>
           </div>
         </div>
 
@@ -208,4 +232,3 @@ export function FinancialAnalyticsCard({
     </Card>
   );
 }
-

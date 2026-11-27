@@ -3,19 +3,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AcademicAnalyticsCard } from "@/components/analytics/AcademicAnalyticsCard";
 import { AiChartExplanationModal } from "@/components/analytics/AiChartExplanationModal";
+import {
+  AnalyticsDrilldownDrawer,
+  type AnalyticsDrilldownSelection,
+} from "@/components/analytics/AnalyticsDrilldownDrawer";
 import { AnalyticsSkeleton } from "@/components/analytics/AnalyticsSkeleton";
 import { ExportAnalyticsButton } from "@/components/analytics/ExportAnalyticsButton";
 import { FinancialAnalyticsCard } from "@/components/analytics/FinancialAnalyticsCard";
 import { ScholarStatusRosterTable } from "@/components/analytics/ScholarStatusRosterTable";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSocketEvent } from "@/contexts/SocketContext";
 import {
   type AiExplanationResponse,
@@ -40,6 +38,15 @@ export default function CoordinatorAnalyticsPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiExplanation, setAiExplanation] = useState<AiExplanationResponse | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+
+  // Drill-down Drawer State
+  const [drilldown, setDrilldown] = useState<AnalyticsDrilldownSelection | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const handleSelectMetric = (selection: AnalyticsDrilldownSelection) => {
+    setDrilldown(selection);
+    setDrawerOpen(true);
+  };
 
   const fetchAnalytics = useCallback(async (sem?: string, ay?: string, silent = false) => {
     if (!silent) {
@@ -170,9 +177,7 @@ export default function CoordinatorAnalyticsPage() {
           <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
             {/* Semester / Trimester Filter (Strictly Database-Sourced) */}
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground hidden sm:inline">
-                Semester
-              </span>
+              <span className="text-xs font-semibold text-muted-foreground hidden sm:inline">Semester</span>
               <Select
                 value={selectedSemester}
                 onValueChange={handleSemesterChange}
@@ -193,9 +198,7 @@ export default function CoordinatorAnalyticsPage() {
 
             {/* School Year (SY) Filter (Strictly Database-Sourced) */}
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground hidden sm:inline">
-                SY
-              </span>
+              <span className="text-xs font-semibold text-muted-foreground hidden sm:inline">SY</span>
               <Select
                 value={selectedAcademicYear}
                 onValueChange={handleYearChange}
@@ -247,6 +250,7 @@ export default function CoordinatorAnalyticsPage() {
                 narrative={data.descriptiveNarratives?.financialSummary}
                 termLabel={termLabel}
                 onExplain={handleExplain}
+                onSelectMetric={handleSelectMetric}
               />
             )}
 
@@ -258,17 +262,25 @@ export default function CoordinatorAnalyticsPage() {
                 termLabel={termLabel}
                 globalThreshold={data.globalThresholdPercent}
                 onExplain={handleExplain}
+                onSelectMetric={handleSelectMetric}
               />
             )}
 
             {/* 3. Operational Scholar Status Table */}
-            <ScholarStatusRosterTable
-              scholars={data.scholars || []}
-              termLabel={termLabel}
-            />
+            <ScholarStatusRosterTable scholars={data.scholars || []} termLabel={termLabel} />
           </>
         ) : null}
       </main>
+
+      {/* Card Drill-Down Slide-Over Drawer */}
+      <AnalyticsDrilldownDrawer
+        selection={drilldown}
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        scholars={data?.scholars || []}
+        termLabel={termLabel}
+        userRole="COORDINATOR"
+      />
 
       {/* AI Explanation Modal */}
       <AiChartExplanationModal
