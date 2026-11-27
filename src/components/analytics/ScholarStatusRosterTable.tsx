@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  GraduationCap,
-  Search,
-  Users,
-  X,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, GraduationCap, Search, Users, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,12 +16,12 @@ interface ScholarStatusRosterTableProps {
 
 type FilterTab = "ALL" | "UNDISBURSED" | "UNSUBMITTED_GRADES" | "NOT_ENROLLED" | "GRADUATING";
 
-export function ScholarStatusRosterTable({
-  scholars,
-  termLabel,
-}: ScholarStatusRosterTableProps) {
+const PAGE_SIZE = 10;
+
+export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusRosterTableProps) {
   const [activeTab, setActiveTab] = useState<FilterTab>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
 
   const counts = useMemo(() => {
     return {
@@ -69,6 +61,15 @@ export function ScholarStatusRosterTable({
     return result;
   }, [scholars, activeTab, searchQuery]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredScholars.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedScholars = filteredScholars.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const handleTabChange = (tab: FilterTab) => {
+    setActiveTab(tab);
+    setPage(1);
+  };
+
   const formatPhp = (val: number) => {
     return new Intl.NumberFormat("en-PH", {
       style: "currency",
@@ -105,13 +106,19 @@ export function ScholarStatusRosterTable({
               type="text"
               placeholder="Search scholar, school, course..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               className="h-8.5 w-full rounded-xl border border-line bg-[#FAF8F5]/80 pl-8 pr-7 text-xs text-[#14213a] outline-none focus:border-[#0a4f42] focus:bg-white"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
+                onClick={() => {
+                  setSearchQuery("");
+                  setPage(1);
+                }}
                 className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-[#14213a]"
               >
                 <X className="size-3.5" />
@@ -126,7 +133,7 @@ export function ScholarStatusRosterTable({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setActiveTab("ALL")}
+            onClick={() => handleTabChange("ALL")}
             className={`h-7.5 px-3 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
               activeTab === "ALL"
                 ? "bg-[#14213a] text-white hover:bg-[#14213a]"
@@ -140,7 +147,7 @@ export function ScholarStatusRosterTable({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setActiveTab("UNDISBURSED")}
+            onClick={() => handleTabChange("UNDISBURSED")}
             className={`h-7.5 px-3 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
               activeTab === "UNDISBURSED"
                 ? "bg-amber-600 text-white hover:bg-amber-600"
@@ -154,7 +161,7 @@ export function ScholarStatusRosterTable({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setActiveTab("UNSUBMITTED_GRADES")}
+            onClick={() => handleTabChange("UNSUBMITTED_GRADES")}
             className={`h-7.5 px-3 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
               activeTab === "UNSUBMITTED_GRADES"
                 ? "bg-rose-600 text-white hover:bg-rose-600"
@@ -168,7 +175,7 @@ export function ScholarStatusRosterTable({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setActiveTab("NOT_ENROLLED")}
+            onClick={() => handleTabChange("NOT_ENROLLED")}
             className={`h-7.5 px-3 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
               activeTab === "NOT_ENROLLED"
                 ? "bg-amber-700 text-white hover:bg-amber-700"
@@ -182,7 +189,7 @@ export function ScholarStatusRosterTable({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setActiveTab("GRADUATING")}
+            onClick={() => handleTabChange("GRADUATING")}
             className={`h-7.5 px-3 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
               activeTab === "GRADUATING"
                 ? "bg-[#0a4f42] text-white hover:bg-[#0a4f42]"
@@ -215,7 +222,7 @@ export function ScholarStatusRosterTable({
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredScholars.map((s) => (
+                paginatedScholars.map((s) => (
                   <TableRow key={s.id} className="hover:bg-[#FAF8F5]/50 transition-colors">
                     {/* Scholar info */}
                     <TableCell className="pl-5 py-3">
@@ -225,8 +232,7 @@ export function ScholarStatusRosterTable({
                           {s.isArchived && (
                             <Badge
                               className={`border-none font-bold text-[10px] px-1.5 py-0 ${
-                                s.archiveReason === "FAILED_SECOND_CHANCE" ||
-                                s.archiveReason === "TERMINATED"
+                                s.archiveReason === "FAILED_SECOND_CHANCE" || s.archiveReason === "TERMINATED"
                                   ? "bg-rose-100 text-rose-800"
                                   : "bg-slate-100 text-slate-700"
                               }`}
@@ -256,7 +262,10 @@ export function ScholarStatusRosterTable({
                           <span>{formatYearLevelLabel(s.yearLevel)}</span>
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[10px] font-semibold border-line text-muted-foreground">
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-semibold border-line text-muted-foreground"
+                        >
                           {formatYearLevelLabel(s.yearLevel)}
                         </Badge>
                       )}
@@ -298,9 +307,7 @@ export function ScholarStatusRosterTable({
                             </span>
                           )}
                           {s.standing === "PROBATION" && (
-                            <span className="text-[10px] font-semibold text-amber-700 mt-0.5">
-                              On Probation
-                            </span>
+                            <span className="text-[10px] font-semibold text-amber-700 mt-0.5">On Probation</span>
                           )}
                         </div>
                       ) : (
@@ -319,9 +326,7 @@ export function ScholarStatusRosterTable({
                             <CheckCircle2 className="size-3" />
                             <span>Disbursed</span>
                           </Badge>
-                          <p className="text-[11px] font-bold text-[#0a4f42] mt-0.5">
-                            {formatPhp(s.disbursedAmount)}
-                          </p>
+                          <p className="text-[11px] font-bold text-[#0a4f42] mt-0.5">{formatPhp(s.disbursedAmount)}</p>
                         </div>
                       ) : s.disbursementStatus === "PENDING" ? (
                         <div>
@@ -347,8 +352,41 @@ export function ScholarStatusRosterTable({
             </TableBody>
           </Table>
         </div>
+
+        {filteredScholars.length > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-3.5 border-t border-line/60 bg-[#FAF8F5]/40 text-xs text-muted-foreground">
+            <span>
+              Showing {(currentPage - 1) * PAGE_SIZE + 1} to{" "}
+              {Math.min(currentPage * PAGE_SIZE, filteredScholars.length)} of {filteredScholars.length} scholars
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={currentPage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-8 rounded-lg px-2.5 text-xs"
+              >
+                Previous
+              </Button>
+              <span className="px-2 font-medium text-[#14213a]">
+                Page {currentPage} of {totalPages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="h-8 rounded-lg px-2.5 text-xs"
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
 }
-

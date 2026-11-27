@@ -19,7 +19,7 @@ import {
   stageToUpdatePayload,
 } from "./components/applicant-helpers";
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 export default function ApplicantsPage() {
   const [query, setQuery] = useState("");
@@ -54,9 +54,7 @@ export default function ApplicantsPage() {
       // If their contract is PENDING, they are in the "Contract Signing" stage and must remain visible.
       const activeRows = rows.filter((r) => {
         const isAccepted = r.status === "APPROVED" || r.stage.trim().toLowerCase() === "accepted";
-        const matchingContract =
-          contractsByProfileId.get(r.scholar_profile_id) ??
-          r.scholar_profile?.contracts?.[0];
+        const matchingContract = contractsByProfileId.get(r.scholar_profile_id) ?? r.scholar_profile?.contracts?.[0];
         const isSigned = matchingContract?.status === "SIGNED";
         return !(isAccepted && isSigned);
       });

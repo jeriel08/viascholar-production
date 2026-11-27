@@ -69,7 +69,7 @@ export function GraduatesView() {
           year,
           search: debouncedSearch,
           page,
-          limit: 12,
+          limit: 10,
         });
         if (!alive) return;
         setRows(result.data);

@@ -29,7 +29,7 @@ interface GrantorAppealsTabProps {
   onSearchChange?: (value: string) => void;
 }
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 const SKELETON_ROWS = ["sk-1", "sk-2", "sk-3", "sk-4", "sk-5"];
 
 export function GrantorAppealsTab({

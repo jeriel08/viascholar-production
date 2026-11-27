@@ -21,7 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EnrollmentAuditDrawer } from "@/components/coordinator/enrollment/EnrollmentAuditDrawer";
 import { GradeAuditDrawer } from "@/components/coordinator/grade/GradeAuditDrawer";
@@ -49,22 +49,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError } from "@/lib/api";
 import {
   type DeadlineComplianceItem,
@@ -86,12 +73,9 @@ interface DeadlineDetailPanelProps {
   onRefresh: () => void;
 }
 
-const CONTACTABLE_STATUSES = new Set([
-  "OVERDUE",
-  "NEEDS_ACTION",
-  "UPCOMING",
-  "NOT_SUBMITTED",
-]);
+const CONTACTABLE_STATUSES = new Set(["OVERDUE", "NEEDS_ACTION", "UPCOMING", "NOT_SUBMITTED"]);
+
+const PAGE_SIZE = 10;
 
 export function DeadlineDetailPanel({
   detail,
@@ -107,22 +91,22 @@ export function DeadlineDetailPanel({
   const [statusFilter, setStatusFilter] = useState("COVERED_ALL");
   const [schoolFilter, setSchoolFilter] = useState("ALL");
   const [scholarSearch, setScholarSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
 
+  const activeDeadlineId = detail?.deadline?.deadline_id;
+  useEffect(() => {
+    if (activeDeadlineId != null) {
+      setPage(1);
+    }
+  }, [activeDeadlineId]);
+
   const [contactOpen, setContactOpen] = useState(false);
-  const [contactTargets, setContactTargets] = useState<
-    DeadlineComplianceItem[]
-  >([]);
-  const [exemptItem, setExemptItem] = useState<DeadlineComplianceItem | null>(
-    null,
-  );
-  const [removingExemptKey, setRemovingExemptKey] = useState<string | null>(
-    null,
-  );
+  const [contactTargets, setContactTargets] = useState<DeadlineComplianceItem[]>([]);
+  const [exemptItem, setExemptItem] = useState<DeadlineComplianceItem | null>(null);
+  const [removingExemptKey, setRemovingExemptKey] = useState<string | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [auditEnrollmentId, setAuditEnrollmentId] = useState<number | null>(
-    null,
-  );
+  const [auditEnrollmentId, setAuditEnrollmentId] = useState<number | null>(null);
   const [auditGradeDocId, setAuditGradeDocId] = useState<number | null>(null);
   const [batchEndorseOpen, setBatchEndorseOpen] = useState(false);
 
@@ -135,35 +119,24 @@ export function DeadlineDetailPanel({
   }, [detail?.items]);
 
   const verifiedReadyItems = useMemo(
-    () =>
-      (detail?.items || []).filter(
-        (item) => item.submission?.review_stage === "VERIFIED_READY",
-      ),
+    () => (detail?.items || []).filter((item) => item.submission?.review_stage === "VERIFIED_READY"),
     [detail?.items],
   );
 
   const pendingAuditItemsCount = useMemo(
-    () =>
-      (detail?.items || []).filter(
-        (item) => item.submission?.review_stage === "PENDING_AUDIT",
-      ).length,
+    () => (detail?.items || []).filter((item) => item.submission?.review_stage === "PENDING_AUDIT").length,
     [detail?.items],
   );
 
   const verifiedTotalAmount = useMemo(
-    () =>
-      verifiedReadyItems.reduce(
-        (sum, item) => sum + Number(item.submission?.total_assessment ?? 0),
-        0,
-      ),
+    () => verifiedReadyItems.reduce((sum, item) => sum + Number(item.submission?.total_assessment ?? 0), 0),
     [verifiedReadyItems],
   );
 
   const filteredItems = useMemo(() => {
     const q = scholarSearch.trim().toLowerCase();
     return (detail?.items || []).filter((item) => {
-      if (schoolFilter !== "ALL" && item.scholar.school_name !== schoolFilter)
-        return false;
+      if (schoolFilter !== "ALL" && item.scholar.school_name !== schoolFilter) return false;
 
       if (statusFilter === "COVERED_ALL") {
         if (item.status === "NOT_APPLICABLE") return false;
@@ -174,19 +147,10 @@ export function DeadlineDetailPanel({
           return false;
         }
       } else if (statusFilter === "SUBMITTED_LATE") {
-        if (
-          !(
-            item.status === "SUBMITTED" &&
-            (item.is_late || item.submission?.is_late)
-          )
-        ) {
+        if (!(item.status === "SUBMITTED" && (item.is_late || item.submission?.is_late))) {
           return false;
         }
-      } else if (
-        statusFilter === "PENDING_AUDIT" ||
-        statusFilter === "VERIFIED_READY" ||
-        statusFilter === "ENDORSED"
-      ) {
+      } else if (statusFilter === "PENDING_AUDIT" || statusFilter === "VERIFIED_READY" || statusFilter === "ENDORSED") {
         if (item.submission?.review_stage !== statusFilter) return false;
       } else if (statusFilter !== "ALL" && item.status !== statusFilter) {
         return false;
@@ -208,6 +172,10 @@ export function DeadlineDetailPanel({
       return true;
     });
   }, [detail?.items, statusFilter, schoolFilter, scholarSearch]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedItems = filteredItems.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const selectableItems = useMemo(
     () => filteredItems.filter((item) => CONTACTABLE_STATUSES.has(item.status)),
@@ -243,9 +211,7 @@ export function DeadlineDetailPanel({
       toast.success(`Exemption removed for ${item.scholar.name}.`);
       onRefresh();
     } catch (err) {
-      toast.error(
-        err instanceof ApiError ? err.message : "Failed to remove exemption.",
-      );
+      toast.error(err instanceof ApiError ? err.message : "Failed to remove exemption.");
     } finally {
       setRemovingExemptKey(null);
     }
@@ -267,8 +233,7 @@ export function DeadlineDetailPanel({
           <CalendarClock className="size-9 mx-auto text-muted-foreground/50" />
           <h3 className="text-sm font-bold text-navy">Select a Deadline</h3>
           <p className="text-xs text-muted-foreground max-w-md mx-auto">
-            Choose a deadline from the list on the left to inspect its details
-            and view all scholars covered by it.
+            Choose a deadline from the list on the left to inspect its details and view all scholars covered by it.
           </p>
         </CardContent>
       </Card>
@@ -277,17 +242,14 @@ export function DeadlineDetailPanel({
 
   const { deadline, overridden_schools: overriddenSchools, summary } = detail;
   const reqLabel =
-    deadline.requirement_type === "GRADES"
-      ? "Term Grades (CCG)"
-      : "Start-of-Term Enrollment (COR & SOA)";
+    deadline.requirement_type === "GRADES" ? "Term Grades (CCG)" : "Start-of-Term Enrollment (COR & SOA)";
   const dueDate = new Date(deadline.due_date);
   const dueLabel = dueDate.toLocaleDateString("en-PH", {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
-  const effectiveCutMs =
-    dueDate.getTime() + (deadline.grace_period_days || 0) * 86400000;
+  const effectiveCutMs = dueDate.getTime() + (deadline.grace_period_days || 0) * 86400000;
   const effectiveLabel = new Date(effectiveCutMs).toLocaleDateString("en-PH", {
     month: "short",
     day: "numeric",
@@ -329,8 +291,7 @@ export function DeadlineDetailPanel({
               </div>
 
               <h2 className="text-base sm:text-lg font-bold text-navy leading-snug">
-                {deadline.title ||
-                  `${reqLabel} — A.Y. ${deadline.academic_year} ${deadline.semester}`}
+                {deadline.title || `${reqLabel} — A.Y. ${deadline.academic_year} ${deadline.semester}`}
               </h2>
               <p className="text-xs text-muted-foreground">
                 A.Y. {deadline.academic_year} • {deadline.semester}
@@ -376,9 +337,7 @@ export function DeadlineDetailPanel({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-line bg-[#FAF9F7] p-3.5 text-xs">
             <div>
-              <span className="text-[10px] font-bold uppercase text-muted-foreground block">
-                Due Date
-              </span>
+              <span className="text-[10px] font-bold uppercase text-muted-foreground block">Due Date</span>
               <span className="font-bold text-navy">{dueLabel}</span>
               {deadline.grace_period_days > 0 && (
                 <span className="block text-[11px] text-muted-foreground">
@@ -388,9 +347,7 @@ export function DeadlineDetailPanel({
             </div>
 
             <div>
-              <span className="text-[10px] font-bold uppercase text-muted-foreground block">
-                School Scope
-              </span>
+              <span className="text-[10px] font-bold uppercase text-muted-foreground block">School Scope</span>
               <span className="font-bold text-navy inline-flex items-center gap-1">
                 <Building2 className="size-3.5 text-muted-foreground" />
                 {deadline.school?.school_name || "All Schools (Default)"}
@@ -398,12 +355,8 @@ export function DeadlineDetailPanel({
             </div>
 
             <div>
-              <span className="text-[10px] font-bold uppercase text-muted-foreground block">
-                Created By
-              </span>
-              <span className="font-semibold text-navy">
-                {deadline.created_by_name || "Coordinator"}
-              </span>
+              <span className="text-[10px] font-bold uppercase text-muted-foreground block">Created By</span>
+              <span className="font-semibold text-navy">{deadline.created_by_name || "Coordinator"}</span>
               <span className="block text-[11px] text-muted-foreground">
                 Updated{" "}
                 {new Date(deadline.updated_at).toLocaleDateString("en-PH", {
@@ -417,8 +370,7 @@ export function DeadlineDetailPanel({
 
           {deadline.instructions && (
             <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 text-xs text-muted-foreground">
-              <strong className="text-navy">Instructions for scholars:</strong>{" "}
-              {deadline.instructions}
+              <strong className="text-navy">Instructions for scholars:</strong> {deadline.instructions}
             </div>
           )}
 
@@ -426,12 +378,8 @@ export function DeadlineDetailPanel({
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs text-sky-950">
               <Info className="size-4 text-sky-700 shrink-0" />
               <span>
-                Scholars from{" "}
-                <strong>
-                  {overriddenSchools.map((o) => o.school_name).join(", ")}
-                </strong>{" "}
-                follow their school-specific override instead of this All
-                Schools deadline:
+                Scholars from <strong>{overriddenSchools.map((o) => o.school_name).join(", ")}</strong> follow their
+                school-specific override instead of this All Schools deadline:
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {overriddenSchools.map((ov) => (
@@ -451,12 +399,8 @@ export function DeadlineDetailPanel({
           {/* KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
             <div className="rounded-xl border border-line bg-[#FAF9F7] px-3 py-2 text-center">
-              <span className="text-[10px] font-bold uppercase text-muted-foreground block">
-                Covered
-              </span>
-              <span className="text-lg font-black text-navy">
-                {summary.covered_count}
-              </span>
+              <span className="text-[10px] font-bold uppercase text-muted-foreground block">Covered</span>
+              <span className="text-lg font-black text-navy">{summary.covered_count}</span>
               {(summary.on_hold_count ?? 0) > 0 && (
                 <span className="text-[10px] font-medium text-violet-700 block">
                   {summary.on_hold_count} on hold / locked
@@ -464,42 +408,27 @@ export function DeadlineDetailPanel({
               )}
             </div>
             <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2 text-center">
-              <span className="text-[10px] font-bold uppercase text-rose-700 block">
-                Overdue
-              </span>
-              <span className="text-lg font-black text-rose-900">
-                {summary.overdue_count}
-              </span>
+              <span className="text-[10px] font-bold uppercase text-rose-700 block">Overdue</span>
+              <span className="text-lg font-black text-rose-900">{summary.overdue_count}</span>
             </div>
             <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-center">
-              <span className="text-[10px] font-bold uppercase text-amber-800 block">
-                Pending / Due
-              </span>
-              <span className="text-lg font-black text-amber-950">
-                {summary.missing_count}
-              </span>
+              <span className="text-[10px] font-bold uppercase text-amber-800 block">Pending / Due</span>
+              <span className="text-lg font-black text-amber-950">{summary.missing_count}</span>
               {(summary.stalled_revisions_count ?? 0) > 0 && (
                 <span className="text-[10px] font-medium text-rose-700 block">
                   {summary.stalled_revisions_count} stalled{" "}
-                  {(summary.stalled_revisions_count ?? 0) === 1
-                    ? "revision"
-                    : "revisions"}
+                  {(summary.stalled_revisions_count ?? 0) === 1 ? "revision" : "revisions"}
                 </span>
               )}
             </div>
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-center">
-              <span className="text-[10px] font-bold uppercase text-emerald-700 block">
-                Submitted
-              </span>
-              <span className="text-lg font-black text-emerald-900">
-                {summary.submitted_count}
-              </span>
-              {(summary.verified_ready_count ?? 0) > 0 &&
-                deadline.requirement_type === "ENROLLMENT" && (
-                  <span className="text-[10px] font-medium text-indigo-700 block">
-                    {summary.verified_ready_count} ready to endorse
-                  </span>
-                )}
+              <span className="text-[10px] font-bold uppercase text-emerald-700 block">Submitted</span>
+              <span className="text-lg font-black text-emerald-900">{summary.submitted_count}</span>
+              {(summary.verified_ready_count ?? 0) > 0 && deadline.requirement_type === "ENROLLMENT" && (
+                <span className="text-[10px] font-medium text-indigo-700 block">
+                  {summary.verified_ready_count} ready to endorse
+                </span>
+              )}
               {(summary.submitted_late_count ?? 0) > 0 && (
                 <span className="text-[10px] font-medium text-orange-700 block">
                   {summary.submitted_late_count} submitted late
@@ -512,83 +441,74 @@ export function DeadlineDetailPanel({
               )}
             </div>
             <div className="rounded-xl border border-line bg-[#FAF9F7] px-3 py-2 text-center col-span-2 sm:col-span-1">
-              <span className="text-[10px] font-bold uppercase text-muted-foreground block">
-                Contacted
-              </span>
-              <span className="text-lg font-black text-navy">
-                {summary.contacted_count}
-              </span>
+              <span className="text-[10px] font-bold uppercase text-muted-foreground block">Contacted</span>
+              <span className="text-lg font-black text-navy">{summary.contacted_count}</span>
             </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Batch Endorsement Bar for Start-of-Term Enrollment Deadlines */}
-      {deadline.requirement_type === "ENROLLMENT" &&
-        (verifiedReadyItems.length > 0 || pendingAuditItemsCount > 0) && (
-          <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/90 via-white to-teal-50/70 px-4 py-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-950">
-                  <CheckCircle2 className="size-4 text-indigo-600 shrink-0" />
-                  {verifiedReadyItems.length > 0
-                    ? `${verifiedReadyItems.length} ${verifiedReadyItems.length === 1 ? "scholar" : "scholars"} verified & ready for Grantor endorsement`
-                    : "Submitted enrollments awaiting document audit"}
-                </span>
-                {pendingAuditItemsCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStatusFilter((prev) =>
-                        prev === "PENDING_AUDIT"
-                          ? "COVERED_ALL"
-                          : "PENDING_AUDIT",
-                      );
-                      setSelectedKeys(new Set());
-                    }}
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
-                      statusFilter === "PENDING_AUDIT"
-                        ? "border-teal-700 bg-[#0a4f42] text-white"
-                        : "border-teal-300 bg-teal-50 text-[#0a4f42] hover:bg-teal-100"
-                    }`}
-                  >
-                    {pendingAuditItemsCount} awaiting audit
-                  </button>
-                )}
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                {verifiedReadyItems.length > 0 ? (
-                  <>
-                    Total verified assessment:{" "}
-                    <strong className="text-navy">
-                      ₱
-                      {verifiedTotalAmount.toLocaleString("en-PH", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </strong>
-                    . Late submissions verified later can be endorsed in a
-                    subsequent batch.
-                  </>
-                ) : (
-                  "Verify each scholar's COR & SOA documents below to queue them for one-click Grantor endorsement."
-                )}
-              </p>
+      {deadline.requirement_type === "ENROLLMENT" && (verifiedReadyItems.length > 0 || pendingAuditItemsCount > 0) && (
+        <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/90 via-white to-teal-50/70 px-4 py-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-950">
+                <CheckCircle2 className="size-4 text-indigo-600 shrink-0" />
+                {verifiedReadyItems.length > 0
+                  ? `${verifiedReadyItems.length} ${verifiedReadyItems.length === 1 ? "scholar" : "scholars"} verified & ready for Grantor endorsement`
+                  : "Submitted enrollments awaiting document audit"}
+              </span>
+              {pendingAuditItemsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter((prev) => (prev === "PENDING_AUDIT" ? "COVERED_ALL" : "PENDING_AUDIT"));
+                    setPage(1);
+                    setSelectedKeys(new Set());
+                  }}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                    statusFilter === "PENDING_AUDIT"
+                      ? "border-teal-700 bg-[#0a4f42] text-white"
+                      : "border-teal-300 bg-teal-50 text-[#0a4f42] hover:bg-teal-100"
+                  }`}
+                >
+                  {pendingAuditItemsCount} awaiting audit
+                </button>
+              )}
             </div>
-
-            {verifiedReadyItems.length > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setBatchEndorseOpen(true)}
-                className="h-9 rounded-xl bg-[#0a4f42] hover:bg-[#083c32] text-white text-xs font-bold px-4 gap-1.5 shadow-xs shrink-0"
-              >
-                <Send className="size-3.5" />
-                Endorse Verified to Grantor ({verifiedReadyItems.length})
-              </Button>
-            )}
+            <p className="text-[11px] text-muted-foreground">
+              {verifiedReadyItems.length > 0 ? (
+                <>
+                  Total verified assessment:{" "}
+                  <strong className="text-navy">
+                    ₱
+                    {verifiedTotalAmount.toLocaleString("en-PH", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </strong>
+                  . Late submissions verified later can be endorsed in a subsequent batch.
+                </>
+              ) : (
+                "Verify each scholar's COR & SOA documents below to queue them for one-click Grantor endorsement."
+              )}
+            </p>
           </div>
-        )}
+
+          {verifiedReadyItems.length > 0 && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setBatchEndorseOpen(true)}
+              className="h-9 rounded-xl bg-[#0a4f42] hover:bg-[#083c32] text-white text-xs font-bold px-4 gap-1.5 shadow-xs shrink-0"
+            >
+              <Send className="size-3.5" />
+              Endorse Verified to Grantor ({verifiedReadyItems.length})
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Covered Scholars Table Card */}
       <Card className="rounded-2xl border-line bg-white overflow-hidden shadow-2xs">
@@ -622,7 +542,10 @@ export function DeadlineDetailPanel({
               <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <Input
                 value={scholarSearch}
-                onChange={(e) => setScholarSearch(e.target.value)}
+                onChange={(e) => {
+                  setScholarSearch(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search covered scholars..."
                 className="h-9 pl-8 text-xs bg-white"
               />
@@ -632,6 +555,7 @@ export function DeadlineDetailPanel({
               value={statusFilter}
               onValueChange={(v) => {
                 setStatusFilter(v);
+                setPage(1);
                 setSelectedKeys(new Set());
               }}
             >
@@ -639,52 +563,38 @@ export function DeadlineDetailPanel({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="COVERED_ALL">
-                  All Covered Scholars
-                </SelectItem>
-                <SelectItem value="PENDING_AUDIT">
-                  Submitted · Awaiting Audit
-                </SelectItem>
+                <SelectItem value="COVERED_ALL">All Covered Scholars</SelectItem>
+                <SelectItem value="PENDING_AUDIT">Submitted · Awaiting Audit</SelectItem>
                 {deadline.requirement_type === "ENROLLMENT" && (
-                  <SelectItem value="VERIFIED_READY">
-                    Verified · Ready to Endorse
-                  </SelectItem>
+                  <SelectItem value="VERIFIED_READY">Verified · Ready to Endorse</SelectItem>
                 )}
                 <SelectItem value="ENDORSED">
-                  {deadline.requirement_type === "GRADES"
-                    ? "Verified Grades"
-                    : "Endorsed to Grantor"}
+                  {deadline.requirement_type === "GRADES" ? "Verified Grades" : "Endorsed to Grantor"}
                 </SelectItem>
-                <SelectItem value="MISSING_ALL">
-                  Needs Follow-Up (All Missing)
-                </SelectItem>
+                <SelectItem value="MISSING_ALL">Needs Follow-Up (All Missing)</SelectItem>
                 <SelectItem value="OVERDUE">Overdue Only</SelectItem>
                 <SelectItem value="UPCOMING">Upcoming (≤ 7 days)</SelectItem>
                 <SelectItem value="NOT_SUBMITTED">Not Submitted</SelectItem>
-                <SelectItem value="NEEDS_ACTION">
-                  Needs Re-submission
-                </SelectItem>
-                <SelectItem value="STALLED_REVISIONS">
-                  Stalled Revisions (&gt;3d)
-                </SelectItem>
-                <SelectItem value="CURRENTLY_ENROLLED">
-                  Currently Enrolled
-                </SelectItem>
+                <SelectItem value="NEEDS_ACTION">Needs Re-submission</SelectItem>
+                <SelectItem value="STALLED_REVISIONS">Stalled Revisions (&gt;3d)</SelectItem>
+                <SelectItem value="CURRENTLY_ENROLLED">Currently Enrolled</SelectItem>
                 <SelectItem value="ON_HOLD">On Hold / Locked</SelectItem>
                 <SelectItem value="SUBMITTED">Submitted</SelectItem>
                 <SelectItem value="SUBMITTED_LATE">Submitted Late</SelectItem>
                 <SelectItem value="EXEMPT">Exempt</SelectItem>
-                <SelectItem value="NOT_APPLICABLE">
-                  Not Applicable ({summary.not_applicable_count})
-                </SelectItem>
-                <SelectItem value="ALL">
-                  All in School Scope ({summary.total_in_scope})
-                </SelectItem>
+                <SelectItem value="NOT_APPLICABLE">Not Applicable ({summary.not_applicable_count})</SelectItem>
+                <SelectItem value="ALL">All in School Scope ({summary.total_in_scope})</SelectItem>
               </SelectContent>
             </Select>
 
             {schoolNames.length > 1 && (
-              <Select value={schoolFilter} onValueChange={setSchoolFilter}>
+              <Select
+                value={schoolFilter}
+                onValueChange={(v) => {
+                  setSchoolFilter(v);
+                  setPage(1);
+                }}
+              >
                 <SelectTrigger className="h-9! w-[190px] text-xs bg-white">
                   <SelectValue placeholder="All Schools" />
                 </SelectTrigger>
@@ -719,49 +629,33 @@ export function DeadlineDetailPanel({
                   <TableRow>
                     <TableHead className="w-10 text-center">
                       <Checkbox
-                        checked={
-                          selectableItems.length > 0 &&
-                          selectedTargets.length === selectableItems.length
-                        }
+                        checked={selectableItems.length > 0 && selectedTargets.length === selectableItems.length}
                         onCheckedChange={(v) => toggleSelectAll(v === true)}
                         disabled={selectableItems.length === 0}
                       />
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-navy">
-                      Scholar
-                    </TableHead>
-                    <TableHead className="text-xs font-bold text-navy">
-                      School &amp; Program
-                    </TableHead>
-                    <TableHead className="text-xs font-bold text-navy">
-                      Status
-                    </TableHead>
-                    <TableHead className="text-xs font-bold text-navy">
-                      Last Contacted
-                    </TableHead>
-                    <TableHead className="w-16 text-xs font-bold text-navy text-right">
-                      Actions
-                    </TableHead>
+                    <TableHead className="text-xs font-bold text-navy">Scholar</TableHead>
+                    <TableHead className="text-xs font-bold text-navy">School &amp; Program</TableHead>
+                    <TableHead className="text-xs font-bold text-navy">Status</TableHead>
+                    <TableHead className="text-xs font-bold text-navy">Last Contacted</TableHead>
+                    <TableHead className="w-16 text-xs font-bold text-navy text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredItems.map((item) => {
+                  {paginatedItems.map((item) => {
                     const canContact = CONTACTABLE_STATUSES.has(item.status);
                     const isSelected = selectedKeys.has(item.row_key);
                     const convoId = item.last_follow_up?.conversation_id;
 
                     const enrollmentDocId =
-                      deadline.requirement_type === "ENROLLMENT" &&
-                      typeof item.submission?.enrollment_id === "number"
+                      deadline.requirement_type === "ENROLLMENT" && typeof item.submission?.enrollment_id === "number"
                         ? item.submission.enrollment_id
                         : null;
                     const gradeDocId =
-                      deadline.requirement_type === "GRADES" &&
-                      typeof item.submission?.grade_document_id === "number"
+                      deadline.requirement_type === "GRADES" && typeof item.submission?.grade_document_id === "number"
                         ? item.submission.grade_document_id
                         : null;
-                    const isPendingAudit =
-                      item.submission?.review_stage === "PENDING_AUDIT";
+                    const isPendingAudit = item.submission?.review_stage === "PENDING_AUDIT";
 
                     const canExempt =
                       item.status !== "EXEMPT" &&
@@ -772,26 +666,17 @@ export function DeadlineDetailPanel({
                     const canUnexempt = item.status === "EXEMPT";
 
                     const hasPrimaryActions =
-                      enrollmentDocId !== null ||
-                      gradeDocId !== null ||
-                      canContact ||
-                      Boolean(convoId);
+                      enrollmentDocId !== null || gradeDocId !== null || canContact || Boolean(convoId);
                     const hasExemptionAction = canExempt || canUnexempt;
-                    const hasAnyAction =
-                      hasPrimaryActions || hasExemptionAction;
+                    const hasAnyAction = hasPrimaryActions || hasExemptionAction;
 
                     return (
-                      <TableRow
-                        key={item.row_key}
-                        className="hover:bg-[#FAF9F7]/70"
-                      >
+                      <TableRow key={item.row_key} className="hover:bg-[#FAF9F7]/70">
                         <TableCell className="w-10 text-center align-top pt-3">
                           <Checkbox
                             checked={isSelected}
                             disabled={!canContact}
-                            onCheckedChange={(v) =>
-                              toggleRow(item.row_key, v === true)
-                            }
+                            onCheckedChange={(v) => toggleRow(item.row_key, v === true)}
                           />
                         </TableCell>
                         <TableCell className="whitespace-normal align-top min-w-[175px] max-w-[230px]">
@@ -800,9 +685,7 @@ export function DeadlineDetailPanel({
                           </div>
                           <div className="text-[11px] text-muted-foreground break-all leading-snug mt-0.5">
                             {item.scholar.email}
-                            {item.scholar.student_number
-                              ? ` · ${item.scholar.student_number}`
-                              : ""}
+                            {item.scholar.student_number ? ` · ${item.scholar.student_number}` : ""}
                           </div>
                         </TableCell>
                         <TableCell className="whitespace-normal align-top min-w-[165px] max-w-[225px]">
@@ -811,9 +694,7 @@ export function DeadlineDetailPanel({
                           </div>
                           <div className="text-[11px] text-muted-foreground break-words leading-snug mt-0.5">
                             {item.scholar.course_of_study || "—"}
-                            {item.scholar.year_level
-                              ? ` · Year ${item.scholar.year_level}`
-                              : ""}
+                            {item.scholar.year_level ? ` · Year ${item.scholar.year_level}` : ""}
                           </div>
                         </TableCell>
                         <TableCell className="whitespace-normal align-top min-w-[205px] max-w-[280px]">
@@ -822,47 +703,36 @@ export function DeadlineDetailPanel({
                             <div className="text-[11px] text-muted-foreground break-words leading-snug">
                               {item.status_detail}
                             </div>
-                            {item.status === "NEEDS_ACTION" &&
-                              item.revision?.revision_due_date && (
-                                <div className="text-[11px] text-muted-foreground leading-snug">
-                                  Revision window:{" "}
-                                  {new Date(
-                                    item.revision.revision_due_date,
-                                  ).toLocaleDateString("en-PH", {
-                                    month: "short",
-                                    day: "numeric",
-                                    year: "numeric",
-                                  })}
-                                </div>
-                              )}
-                            {item.status === "SUBMITTED" &&
-                              item.submission?.submitted_at && (
-                                <div className="text-[11px] text-muted-foreground leading-snug">
-                                  Submitted{" "}
-                                  {new Date(
-                                    item.submission.submitted_at,
-                                  ).toLocaleDateString("en-PH", {
-                                    month: "short",
-                                    day: "numeric",
-                                    year: "numeric",
-                                  })}
-                                </div>
-                              )}
+                            {item.status === "NEEDS_ACTION" && item.revision?.revision_due_date && (
+                              <div className="text-[11px] text-muted-foreground leading-snug">
+                                Revision window:{" "}
+                                {new Date(item.revision.revision_due_date).toLocaleDateString("en-PH", {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                })}
+                              </div>
+                            )}
+                            {item.status === "SUBMITTED" && item.submission?.submitted_at && (
+                              <div className="text-[11px] text-muted-foreground leading-snug">
+                                Submitted{" "}
+                                {new Date(item.submission.submitted_at).toLocaleDateString("en-PH", {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                })}
+                              </div>
+                            )}
                             {deadline.requirement_type === "ENROLLMENT" &&
                               item.submission?.total_assessment !== null &&
-                              item.submission?.total_assessment !==
-                                undefined && (
+                              item.submission?.total_assessment !== undefined && (
                                 <div className="text-[11px] font-semibold text-navy leading-snug">
                                   Assessment: ₱
-                                  {Number(
-                                    item.submission.total_assessment,
-                                  ).toLocaleString("en-PH", {
+                                  {Number(item.submission.total_assessment).toLocaleString("en-PH", {
                                     minimumFractionDigits: 2,
                                     maximumFractionDigits: 2,
                                   })}
-                                  {item.submission.total_units
-                                    ? ` · ${item.submission.total_units} units`
-                                    : ""}
+                                  {item.submission.total_units ? ` · ${item.submission.total_units} units` : ""}
                                 </div>
                               )}
                           </div>
@@ -873,9 +743,7 @@ export function DeadlineDetailPanel({
                               <span className="font-semibold text-navy inline-flex items-center gap-1 flex-wrap">
                                 <span>
                                   {item.follow_up_count}x ·{" "}
-                                  {new Date(
-                                    item.last_follow_up.created_at,
-                                  ).toLocaleDateString("en-PH", {
+                                  {new Date(item.last_follow_up.created_at).toLocaleDateString("en-PH", {
                                     month: "short",
                                     day: "numeric",
                                   })}
@@ -893,9 +761,7 @@ export function DeadlineDetailPanel({
                               </span>
                             </div>
                           ) : (
-                            <span className="text-[11px] text-muted-foreground">
-                              Not yet contacted
-                            </span>
+                            <span className="text-[11px] text-muted-foreground">Not yet contacted</span>
                           )}
                         </TableCell>
                         <TableCell className="w-16 text-right align-top">
@@ -912,20 +778,11 @@ export function DeadlineDetailPanel({
                                   <MoreHorizontal className="size-4" />
                                 </Button>
                               </DropdownMenuTrigger>
-                              <DropdownMenuContent
-                                align="end"
-                                className="w-48 bg-white"
-                              >
+                              <DropdownMenuContent align="end" className="w-48 bg-white">
                                 {enrollmentDocId !== null && (
                                   <DropdownMenuItem
-                                    onClick={() =>
-                                      setAuditEnrollmentId(enrollmentDocId)
-                                    }
-                                    className={
-                                      isPendingAudit
-                                        ? "font-semibold text-[#0a4f42]"
-                                        : "text-navy"
-                                    }
+                                    onClick={() => setAuditEnrollmentId(enrollmentDocId)}
+                                    className={isPendingAudit ? "font-semibold text-[#0a4f42]" : "text-navy"}
                                   >
                                     {isPendingAudit ? (
                                       <>
@@ -943,14 +800,8 @@ export function DeadlineDetailPanel({
 
                                 {gradeDocId !== null && (
                                   <DropdownMenuItem
-                                    onClick={() =>
-                                      setAuditGradeDocId(gradeDocId)
-                                    }
-                                    className={
-                                      isPendingAudit
-                                        ? "font-semibold text-[#0a4f42]"
-                                        : "text-navy"
-                                    }
+                                    onClick={() => setAuditGradeDocId(gradeDocId)}
+                                    className={isPendingAudit ? "font-semibold text-[#0a4f42]" : "text-navy"}
                                   >
                                     {isPendingAudit ? (
                                       <>
@@ -980,28 +831,19 @@ export function DeadlineDetailPanel({
                                 )}
 
                                 {convoId && (
-                                  <DropdownMenuItem
-                                    asChild
-                                    className="text-navy"
-                                  >
-                                    <Link
-                                      href={`${chatBasePath}?conversationId=${convoId}`}
-                                    >
+                                  <DropdownMenuItem asChild className="text-navy">
+                                    <Link href={`${chatBasePath}?conversationId=${convoId}`}>
                                       <ExternalLink className="size-3.5" />
                                       <span>Open Chat</span>
                                     </Link>
                                   </DropdownMenuItem>
                                 )}
 
-                                {hasPrimaryActions && hasExemptionAction && (
-                                  <DropdownMenuSeparator />
-                                )}
+                                {hasPrimaryActions && hasExemptionAction && <DropdownMenuSeparator />}
 
                                 {canUnexempt && (
                                   <DropdownMenuItem
-                                    disabled={
-                                      removingExemptKey === item.row_key
-                                    }
+                                    disabled={removingExemptKey === item.row_key}
                                     onClick={() => handleRemoveExemption(item)}
                                     className="text-muted-foreground"
                                   >
@@ -1022,9 +864,7 @@ export function DeadlineDetailPanel({
                               </DropdownMenuContent>
                             </DropdownMenu>
                           ) : (
-                            <span className="inline-block px-2 text-xs text-muted-foreground/60">
-                              —
-                            </span>
+                            <span className="inline-block px-2 text-xs text-muted-foreground/60">—</span>
                           )}
                         </TableCell>
                       </TableRow>
@@ -1035,18 +875,47 @@ export function DeadlineDetailPanel({
               <ScrollBar orientation="horizontal" />
             </ScrollArea>
           )}
+
+          {!loading && filteredItems.length > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 border-t border-line bg-[#FAF9F7]/60 text-xs text-muted-foreground">
+              <span>
+                Showing {(currentPage - 1) * PAGE_SIZE + 1} to {Math.min(currentPage * PAGE_SIZE, filteredItems.length)}{" "}
+                of {filteredItems.length} scholars
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="h-8 rounded-lg px-2.5 text-xs bg-white"
+                >
+                  Previous
+                </Button>
+                <span className="px-2 font-medium text-navy">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="h-8 rounded-lg px-2.5 text-xs bg-white"
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      <Dialog
-        open={deleteConfirmOpen}
-        onOpenChange={(next) => !busyAction && setDeleteConfirmOpen(next)}
-      >
+      <Dialog open={deleteConfirmOpen} onOpenChange={(next) => !busyAction && setDeleteConfirmOpen(next)}>
         <DialogContent className="sm:max-w-md rounded-2xl border-line bg-white">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-navy">
-              Delete Submission Deadline?
-            </DialogTitle>
+            <DialogTitle className="text-base font-bold text-navy">Delete Submission Deadline?</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               This will permanently remove{" "}
               <strong>
@@ -1076,11 +945,7 @@ export function DeadlineDetailPanel({
               }}
               className="h-9 rounded-lg bg-rose-700 text-xs font-semibold text-white hover:bg-rose-800 gap-1.5"
             >
-              {busyAction ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Trash2 className="size-3.5" />
-              )}
+              {busyAction ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
               Delete Deadline
             </Button>
           </DialogFooter>

@@ -26,13 +26,7 @@ import { useSidebar } from "@/components/SidebarContext";
 
 const PAYMENT_FILTERS: (AdminPaymentRecord["status"] | "All")[] = ["All", "Paid", "Scheduled", "On hold"];
 
-// Approx height (px) of a single table row, used to work out how many rows
-// fit on screen so the table adapts to the device instead of overflowing.
-const ROW_HEIGHT = 58;
-// Reserved space below the table card's top edge for its own header row,
-// the pagination row, and page padding.
-const RESERVED_HEIGHT = 210;
-const MIN_ROWS = 3;
+const PAGE_SIZE = 10;
 
 export default function AdminPaymentsPage() {
   const { toggleMobile } = useSidebar();
@@ -47,22 +41,6 @@ export default function AdminPaymentsPage() {
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  const tableCardRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function recalcPageSize() {
-      if (!tableCardRef.current) return;
-      const top = tableCardRef.current.getBoundingClientRect().top;
-      const available = window.innerHeight - top - RESERVED_HEIGHT;
-      const rows = Math.max(MIN_ROWS, Math.floor(available / ROW_HEIGHT));
-      setPageSize(rows);
-    }
-    recalcPageSize();
-    window.addEventListener("resize", recalcPageSize);
-    return () => window.removeEventListener("resize", recalcPageSize);
-  }, []);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -108,9 +86,9 @@ export default function AdminPaymentsPage() {
     return list;
   }, [records, filter, query]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const paginated = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const handleFilterChange = (f: AdminPaymentRecord["status"] | "All") => {
     setFilter(f);
@@ -315,7 +293,6 @@ export default function AdminPaymentsPage() {
 
           {/* ---------------- Table card ---------------- */}
           <div
-            ref={tableCardRef}
             style={{
               background: WHITE,
               border: BORDER_SUBTLE,
@@ -331,7 +308,7 @@ export default function AdminPaymentsPage() {
               <span style={{ fontSize: "0.8rem", color: "#9a9a94" }}>
                 {filtered.length === 0
                   ? "0 shown"
-                  : `${(currentPage - 1) * pageSize + 1}-${Math.min(currentPage * pageSize, filtered.length)} of ${filtered.length}`}
+                  : `${(currentPage - 1) * PAGE_SIZE + 1}-${Math.min(currentPage * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
               </span>
             </div>
 

@@ -18,7 +18,7 @@ interface CoordinatorDisbursementsTableProps {
   filter?: string;
 }
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 export function CoordinatorDisbursementsTable({
   items,

@@ -17,7 +17,7 @@ interface GrantorDisbursementHistoryTableProps {
   onViewVoucher: (voucherNumber: string) => void;
 }
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 export function GrantorDisbursementHistoryTable({
   items,
