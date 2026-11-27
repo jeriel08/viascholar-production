@@ -35,6 +35,7 @@ export type AnalyticsDrilldownSelection =
   | { kind: "UNSUBMITTED_GRADES" }
   | { kind: "NOT_ENROLLED" }
   | { kind: "GRADUATING" }
+  | { kind: "GRADUATED" }
   | { kind: "STANDING_GOOD" }
   | { kind: "STANDING_PROBATION" }
   | { kind: "STANDING_AT_RISK" }
@@ -47,6 +48,8 @@ interface AnalyticsDrilldownDrawerProps {
   scholars: ScholarOperationalItem[];
   termLabel: string;
   userRole: "COORDINATOR" | "GRANTOR";
+  isHistoricalTerm?: boolean;
+  graduationClassYear?: number | null;
 }
 
 type DrilldownMode = "financial" | "compliance" | "standing" | "year_level";
@@ -61,12 +64,18 @@ interface SelectionMeta {
   icon: ComponentType<{ className?: string }>;
 }
 
-function getSelectionMeta(selection: AnalyticsDrilldownSelection): SelectionMeta {
+function getSelectionMeta(
+  selection: AnalyticsDrilldownSelection,
+  isHistoricalTerm = false,
+  graduationClassYear: number | null = null,
+): SelectionMeta {
   switch (selection.kind) {
     case "DISBURSED":
       return {
         title: "Disbursed Scholars",
-        description: "Scholars who have officially received their scholarship check or funds.",
+        description: isHistoricalTerm
+          ? "Scholars who received their scholarship check or funds for this historical term."
+          : "Scholars who have officially received their scholarship check or funds.",
         accentBar: "bg-[#0a4f42]",
         iconBg: "bg-[#0a4f42]/10 text-[#0a4f42]",
         pillClass: "bg-[#ddeee3] text-[#0a4f42]",
@@ -76,7 +85,9 @@ function getSelectionMeta(selection: AnalyticsDrilldownSelection): SelectionMeta
     case "UNDISBURSED":
       return {
         title: "Undisbursed Scholars",
-        description: "Scholars pending authorization, check release, or Statement of Account submission.",
+        description: isHistoricalTerm
+          ? "Scholars with no recorded disbursement for this historical term."
+          : "Scholars pending authorization, check release, or Statement of Account submission.",
         accentBar: "bg-amber-500",
         iconBg: "bg-amber-100 text-amber-700",
         pillClass: "bg-amber-100 text-amber-800",
@@ -85,7 +96,7 @@ function getSelectionMeta(selection: AnalyticsDrilldownSelection): SelectionMeta
       };
     case "TOTAL_IMBURSEMENT":
       return {
-        title: "Total to Imburse Breakdown",
+        title: isHistoricalTerm ? "Total Assessed Breakdown" : "Total to Imburse Breakdown",
         description: "Scholars with recorded tuition assessments or disbursement allocations for this term.",
         accentBar: "bg-[#14213a]",
         iconBg: "bg-[#14213a]/10 text-[#14213a]",
@@ -95,7 +106,7 @@ function getSelectionMeta(selection: AnalyticsDrilldownSelection): SelectionMeta
       };
     case "DISBURSED_AMOUNT":
       return {
-        title: "Disbursed to Date Breakdown",
+        title: isHistoricalTerm ? "Total Disbursed Breakdown" : "Disbursed to Date Breakdown",
         description: "Scholars whose tuition disbursements have already been released or claimed.",
         accentBar: "bg-[#0a4f42]",
         iconBg: "bg-[#0a4f42]/10 text-[#0a4f42]",
@@ -105,8 +116,10 @@ function getSelectionMeta(selection: AnalyticsDrilldownSelection): SelectionMeta
       };
     case "PENDING_IMBURSEMENT":
       return {
-        title: "Pending Imbursement Breakdown",
-        description: "Scholars with remaining tuition balances awaiting check authorization or release.",
+        title: isHistoricalTerm ? "Undisbursed Balance Breakdown" : "Pending Imbursement Breakdown",
+        description: isHistoricalTerm
+          ? "Scholars with remaining unrecorded or undisbursed tuition balances for this term."
+          : "Scholars with remaining tuition balances awaiting check authorization or release.",
         accentBar: "bg-amber-500",
         iconBg: "bg-amber-100 text-amber-700",
         pillClass: "bg-amber-100 text-amber-800",
@@ -115,8 +128,10 @@ function getSelectionMeta(selection: AnalyticsDrilldownSelection): SelectionMeta
       };
     case "UNSUBMITTED_GRADES":
       return {
-        title: "Unsubmitted Grades",
-        description: "Scholars who have not yet submitted their Certified Copy of Grades for this term.",
+        title: isHistoricalTerm ? "Missing Grade Records" : "Unsubmitted Grades",
+        description: isHistoricalTerm
+          ? "Scholars without a recorded Certified Copy of Grades for this historical term."
+          : "Scholars who have not yet submitted their Certified Copy of Grades for this term.",
         accentBar: "bg-rose-500",
         iconBg: "bg-rose-100 text-rose-700",
         pillClass: "bg-rose-100 text-rose-800",
@@ -125,8 +140,10 @@ function getSelectionMeta(selection: AnalyticsDrilldownSelection): SelectionMeta
       };
     case "NOT_ENROLLED":
       return {
-        title: "Not Enrolled Yet",
-        description: "Scholars who have not submitted an active term enrollment or COR.",
+        title: isHistoricalTerm ? "No Enrollment Record" : "Not Enrolled Yet",
+        description: isHistoricalTerm
+          ? "Scholars with no recorded term enrollment or COR for this historical term."
+          : "Scholars who have not submitted an active term enrollment or COR.",
         accentBar: "bg-amber-500",
         iconBg: "bg-amber-100 text-amber-700",
         pillClass: "bg-amber-100 text-amber-800",
@@ -140,6 +157,18 @@ function getSelectionMeta(selection: AnalyticsDrilldownSelection): SelectionMeta
         accentBar: "bg-[#0a4f42]",
         iconBg: "bg-[#0a4f42]/10 text-[#0a4f42]",
         pillClass: "bg-[#ddeee3] text-[#0a4f42]",
+        mode: "compliance",
+        icon: GraduationCap,
+      };
+    case "GRADUATED":
+      return {
+        title: "Graduated Scholars",
+        description: graduationClassYear
+          ? `Verified graduates from the Class of ${graduationClassYear} cohort.`
+          : "Verified scholars who graduated in the selected term.",
+        accentBar: "bg-[#0a4f42]",
+        iconBg: "bg-emerald-100 text-[#0a4f42]",
+        pillClass: "bg-emerald-100 text-emerald-800",
         mode: "compliance",
         icon: GraduationCap,
       };
@@ -176,7 +205,9 @@ function getSelectionMeta(selection: AnalyticsDrilldownSelection): SelectionMeta
     case "YEAR_LEVEL":
       return {
         title: `${selection.label} Scholars`,
-        description: `Active cohort scholars classified under ${selection.label} for this term.`,
+        description: isHistoricalTerm
+          ? `Recorded cohort scholars classified under ${selection.label} for this term.`
+          : `Active cohort scholars classified under ${selection.label} for this term.`,
         accentBar: selection.yearLevel >= 4 ? "bg-[#0a4f42]" : "bg-[#14213a]",
         iconBg: selection.yearLevel >= 4 ? "bg-[#0a4f42]/10 text-[#0a4f42]" : "bg-[#14213a]/10 text-[#14213a]",
         pillClass: selection.yearLevel >= 4 ? "bg-[#ddeee3] text-[#0a4f42]" : "bg-slate-200/80 text-[#14213a]",
@@ -204,6 +235,8 @@ function matchesSelection(scholar: ScholarOperationalItem, selection: AnalyticsD
       return scholar.enrollmentStatus === "NOT_ENROLLED";
     case "GRADUATING":
       return Boolean(scholar.isGraduating);
+    case "GRADUATED":
+      return Boolean(scholar.isGraduatedInTerm ?? scholar.archiveReason === "GRADUATED");
     case "STANDING_GOOD":
       return scholar.standing === "GOOD";
     case "STANDING_PROBATION":
@@ -302,6 +335,8 @@ function DrilldownBody({
   userRole,
   searchQuery,
   setSearchQuery,
+  isHistoricalTerm = false,
+  graduationClassYear = null,
   isMobileSheet = false,
 }: {
   selection: AnalyticsDrilldownSelection;
@@ -310,9 +345,11 @@ function DrilldownBody({
   userRole: "COORDINATOR" | "GRANTOR";
   searchQuery: string;
   setSearchQuery: (q: string) => void;
+  isHistoricalTerm?: boolean;
+  graduationClassYear?: number | null;
   isMobileSheet?: boolean;
 }) {
-  const meta = getSelectionMeta(selection);
+  const meta = getSelectionMeta(selection, isHistoricalTerm, graduationClassYear);
   const Icon = meta.icon;
 
   const matchedScholars = useMemo(() => {
@@ -361,7 +398,7 @@ function DrilldownBody({
       "Degree Program",
       "Track",
       "Year Level",
-      "Graduating",
+      isHistoricalTerm ? "Graduated" : "Graduating",
       "Enrollment Status",
       "Grade Status",
       "GWA",
@@ -381,7 +418,9 @@ function DrilldownBody({
           s.course,
           s.track,
           formatYearLevelLabel(s.yearLevel),
-          s.isGraduating ? "YES" : "NO",
+          (isHistoricalTerm ? Boolean(s.isGraduatedInTerm ?? s.archiveReason === "GRADUATED") : s.isGraduating)
+            ? "YES"
+            : "NO",
           s.enrollmentStatus,
           s.gradeStatus,
           s.gwa > 0 ? s.gwa.toFixed(2) : "N/A",
@@ -544,8 +583,20 @@ function DrilldownBody({
                     {formatYearLevelLabel(s.yearLevel)}
                   </span>
                   {s.isArchived && (
-                    <Badge className="rounded-full bg-slate-100 text-slate-600 border-none text-[10px] font-semibold">
-                      Archived
+                    <Badge
+                      className={`rounded-full border-none text-[10px] font-semibold ${
+                        s.archiveReason === "GRADUATED"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : s.archiveReason === "FAILED_SECOND_CHANCE" || s.archiveReason === "TERMINATED"
+                            ? "bg-rose-100 text-rose-800"
+                            : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {s.archiveReason === "GRADUATED"
+                        ? "Graduated"
+                        : s.archiveReason === "FAILED_SECOND_CHANCE" || s.archiveReason === "TERMINATED"
+                          ? "Disqualified"
+                          : "Archived"}
                     </Badge>
                   )}
                 </div>
@@ -582,19 +633,30 @@ function DrilldownBody({
                           : "bg-amber-100 text-amber-800"
                       }`}
                     >
-                      {s.enrollmentStatus === "ENROLLED" ? "Enrolled" : "Missing COR"}
+                      {s.enrollmentStatus === "ENROLLED" ? "Enrolled" : isHistoricalTerm ? "No COR" : "Missing COR"}
                     </Badge>
                     <Badge
                       className={`rounded-full border-none text-[10px] font-semibold ${
                         s.gradeStatus === "SUBMITTED" ? "bg-[#ddeee3] text-[#0a4f42]" : "bg-rose-100 text-rose-800"
                       }`}
                     >
-                      {s.gradeStatus === "SUBMITTED" ? "Grades Submitted" : "Grades Pending"}
+                      {s.gradeStatus === "SUBMITTED"
+                        ? "Grades Submitted"
+                        : isHistoricalTerm
+                          ? "No Record"
+                          : "Grades Pending"}
                     </Badge>
-                    {s.isGraduating && (
-                      <Badge className="rounded-full bg-[#14213a]/10 text-[#14213a] border-none text-[10px] font-semibold">
-                        Graduating
+                    {s.isGraduatedInTerm ? (
+                      <Badge className="rounded-full bg-emerald-100 text-emerald-800 border-none text-[10px] font-semibold">
+                        Graduated
                       </Badge>
+                    ) : (
+                      s.isGraduating &&
+                      !isHistoricalTerm && (
+                        <Badge className="rounded-full bg-[#14213a]/10 text-[#14213a] border-none text-[10px] font-semibold">
+                          Graduating
+                        </Badge>
+                      )
                     )}
                   </div>
                 )}
@@ -652,6 +714,8 @@ export function AnalyticsDrilldownDrawer({
   scholars,
   termLabel,
   userRole,
+  isHistoricalTerm = false,
+  graduationClassYear = null,
 }: AnalyticsDrilldownDrawerProps) {
   const isMobile = useIsMobile();
   const [cachedSelection, setCachedSelection] = useState<AnalyticsDrilldownSelection | null>(selection);
@@ -684,6 +748,8 @@ export function AnalyticsDrilldownDrawer({
             userRole={userRole}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
+            isHistoricalTerm={isHistoricalTerm}
+            graduationClassYear={graduationClassYear}
             isMobileSheet={true}
           />
         </DrawerContent>
@@ -704,6 +770,8 @@ export function AnalyticsDrilldownDrawer({
           userRole={userRole}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
+          isHistoricalTerm={isHistoricalTerm}
+          graduationClassYear={graduationClassYear}
         />
       </SheetContent>
     </Sheet>

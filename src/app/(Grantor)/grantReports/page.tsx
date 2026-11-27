@@ -164,6 +164,9 @@ export default function GrantAnalyticsPage() {
     return `${selectedSemester}, SY ${selectedAcademicYear}`;
   }, [selectedSemester, selectedAcademicYear]);
 
+  const isHistoricalTerm = Boolean(data?.filterOptions?.isHistoricalTerm);
+  const graduationClassYear = data?.filterOptions?.graduationClassYear ?? null;
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#FAF8F5]">
       {/* Top Header: Semester [Dropdown] SY [Dropdown] [Export button] [notification button] */}
@@ -247,6 +250,7 @@ export default function GrantAnalyticsPage() {
                 data={data.financialAspect}
                 narrative={data.descriptiveNarratives?.financialSummary}
                 termLabel={termLabel}
+                isHistoricalTerm={isHistoricalTerm}
                 onExplain={handleExplain}
                 onSelectMetric={handleSelectMetric}
               />
@@ -259,13 +263,19 @@ export default function GrantAnalyticsPage() {
                 narrative={data.descriptiveNarratives?.academicSummary}
                 termLabel={termLabel}
                 globalThreshold={data.globalThresholdPercent}
+                isHistoricalTerm={isHistoricalTerm}
+                graduationClassYear={graduationClassYear}
                 onExplain={handleExplain}
                 onSelectMetric={handleSelectMetric}
               />
             )}
 
             {/* 3. Operational Scholar Status Table */}
-            <ScholarStatusRosterTable scholars={data.scholars || []} termLabel={termLabel} />
+            <ScholarStatusRosterTable
+              scholars={data.scholars || []}
+              termLabel={termLabel}
+              isHistoricalTerm={isHistoricalTerm}
+            />
           </>
         ) : null}
       </main>
@@ -278,6 +288,8 @@ export default function GrantAnalyticsPage() {
         scholars={data?.scholars || []}
         termLabel={termLabel}
         userRole="GRANTOR"
+        isHistoricalTerm={isHistoricalTerm}
+        graduationClassYear={graduationClassYear}
       />
 
       {/* AI Explanation Modal */}

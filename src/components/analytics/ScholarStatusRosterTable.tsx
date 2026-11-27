@@ -12,13 +12,18 @@ import { formatYearLevelLabel } from "@/lib/validation";
 interface ScholarStatusRosterTableProps {
   scholars: ScholarOperationalItem[];
   termLabel: string;
+  isHistoricalTerm?: boolean;
 }
 
 type FilterTab = "ALL" | "UNDISBURSED" | "UNSUBMITTED_GRADES" | "NOT_ENROLLED" | "GRADUATING";
 
 const PAGE_SIZE = 10;
 
-export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusRosterTableProps) {
+export function ScholarStatusRosterTable({
+  scholars,
+  termLabel,
+  isHistoricalTerm = false,
+}: ScholarStatusRosterTableProps) {
   const [activeTab, setActiveTab] = useState<FilterTab>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -29,9 +34,11 @@ export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusR
       undisbursed: scholars.filter((s) => s.disbursementStatus !== "DISBURSED").length,
       unsubmittedGrades: scholars.filter((s) => s.gradeStatus === "UNSUBMITTED").length,
       notEnrolled: scholars.filter((s) => s.enrollmentStatus === "NOT_ENROLLED").length,
-      graduating: scholars.filter((s) => s.isGraduating).length,
+      graduating: scholars.filter((s) =>
+        isHistoricalTerm ? Boolean(s.isGraduatedInTerm ?? s.archiveReason === "GRADUATED") : s.isGraduating,
+      ).length,
     };
-  }, [scholars]);
+  }, [scholars, isHistoricalTerm]);
 
   const filteredScholars = useMemo(() => {
     let result = scholars;
@@ -43,7 +50,9 @@ export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusR
     } else if (activeTab === "NOT_ENROLLED") {
       result = result.filter((s) => s.enrollmentStatus === "NOT_ENROLLED");
     } else if (activeTab === "GRADUATING") {
-      result = result.filter((s) => s.isGraduating);
+      result = result.filter((s) =>
+        isHistoricalTerm ? Boolean(s.isGraduatedInTerm ?? s.archiveReason === "GRADUATED") : s.isGraduating,
+      );
     }
 
     if (searchQuery.trim()) {
@@ -59,7 +68,7 @@ export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusR
     }
 
     return result;
-  }, [scholars, activeTab, searchQuery]);
+  }, [scholars, activeTab, searchQuery, isHistoricalTerm]);
 
   const totalPages = Math.max(1, Math.ceil(filteredScholars.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -92,6 +101,11 @@ export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusR
                 <Badge variant="outline" className="text-[10px] bg-[#FAF8F5] text-muted-foreground border-line">
                   {termLabel}
                 </Badge>
+                {isHistoricalTerm && (
+                  <Badge className="text-[10px] bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
+                    Historical Snapshot
+                  </Badge>
+                )}
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Individual scholar statuses for disbursements, grades, and term enrollment
@@ -168,7 +182,7 @@ export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusR
                 : "text-muted-foreground hover:bg-[#FAF8F5] hover:text-[#14213a]"
             }`}
           >
-            Unsubmitted Grades ({counts.unsubmittedGrades})
+            {isHistoricalTerm ? "Missing Grades" : "Unsubmitted Grades"} ({counts.unsubmittedGrades})
           </Button>
 
           <Button
@@ -182,7 +196,7 @@ export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusR
                 : "text-muted-foreground hover:bg-[#FAF8F5] hover:text-[#14213a]"
             }`}
           >
-            Not Enrolled ({counts.notEnrolled})
+            {isHistoricalTerm ? "No Enrollment" : "Not Enrolled"} ({counts.notEnrolled})
           </Button>
 
           <Button
@@ -196,7 +210,7 @@ export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusR
                 : "text-muted-foreground hover:bg-[#FAF8F5] hover:text-[#14213a]"
             }`}
           >
-            Graduating ({counts.graduating})
+            {isHistoricalTerm ? "Graduated" : "Graduating"} ({counts.graduating})
           </Button>
         </div>
       </CardHeader>
@@ -232,12 +246,14 @@ export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusR
                           {s.isArchived && (
                             <Badge
                               className={`border-none font-bold text-[10px] px-1.5 py-0 ${
-                                s.archiveReason === "FAILED_SECOND_CHANCE" || s.archiveReason === "TERMINATED"
-                                  ? "bg-rose-100 text-rose-800"
-                                  : "bg-slate-100 text-slate-700"
+                                s.archiveReason === "GRADUATED"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : s.archiveReason === "FAILED_SECOND_CHANCE" || s.archiveReason === "TERMINATED"
+                                    ? "bg-rose-100 text-rose-800"
+                                    : "bg-slate-100 text-slate-700"
                               }`}
                             >
-                              Archived
+                              {s.archiveReason === "GRADUATED" ? "Graduated" : "Archived"}
                             </Badge>
                           )}
                         </div>
@@ -256,7 +272,7 @@ export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusR
 
                     {/* Year level */}
                     <TableCell className="py-3 text-center">
-                      {s.isGraduating ? (
+                      {(isHistoricalTerm ? Boolean(s.isGraduatedInTerm) : s.isGraduating) ? (
                         <Badge className="bg-emerald-100 text-emerald-800 border-none font-bold text-[10px] gap-1">
                           <GraduationCap className="size-3" />
                           <span>{formatYearLevelLabel(s.yearLevel)}</span>
@@ -281,7 +297,7 @@ export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusR
                       ) : (
                         <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px] gap-1">
                           <Clock className="size-3" />
-                          <span>Not Enrolled</span>
+                          <span>{isHistoricalTerm ? "No Record" : "Not Enrolled"}</span>
                         </Badge>
                       )}
                     </TableCell>
@@ -313,7 +329,7 @@ export function ScholarStatusRosterTable({ scholars, termLabel }: ScholarStatusR
                       ) : (
                         <Badge className="bg-rose-100 text-rose-800 border-none font-bold text-[10px] gap-1">
                           <AlertCircle className="size-3" />
-                          <span>Unsubmitted</span>
+                          <span>{isHistoricalTerm ? "No Record" : "Unsubmitted"}</span>
                         </Badge>
                       )}
                     </TableCell>

@@ -55,6 +55,8 @@ export interface AcademicAspectData {
   enrolledPercent: number;
   graduatingCount: number;
   graduatingPercent: number;
+  graduatedCount?: number;
+  graduatedPercent?: number;
   undergradCount: number;
   undergradPercent: number;
   totalScholarsCount: number;
@@ -77,6 +79,7 @@ export interface ScholarOperationalItem {
   track: string;
   yearLevel: number;
   isGraduating: boolean;
+  isGraduatedInTerm?: boolean;
   enrollmentStatus: "ENROLLED" | "NOT_ENROLLED";
   gradeStatus: "SUBMITTED" | "UNSUBMITTED";
   gwa: number;
@@ -94,6 +97,8 @@ export interface AnalyticsFilterOptions {
   termsByYear?: Record<string, string[]>;
   selectedSemester: string;
   selectedAcademicYear: string;
+  isHistoricalTerm?: boolean;
+  graduationClassYear?: number | null;
 }
 
 // Backward Compatibility Types for legacy visualizations

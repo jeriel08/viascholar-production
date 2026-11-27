@@ -11,6 +11,7 @@ interface FinancialAnalyticsCardProps {
   data: FinancialAspectData;
   narrative?: string;
   termLabel: string;
+  isHistoricalTerm?: boolean;
   onExplain: (chartType: string, title: string, metrics: Record<string, unknown>) => void;
   onSelectMetric?: (selection: AnalyticsDrilldownSelection) => void;
 }
@@ -19,6 +20,7 @@ export function FinancialAnalyticsCard({
   data,
   narrative,
   termLabel,
+  isHistoricalTerm = false,
   onExplain,
   onSelectMetric,
 }: FinancialAnalyticsCardProps) {
@@ -40,6 +42,7 @@ export function FinancialAnalyticsCard({
       totalDisbursedAmount: data.totalDisbursedAmount,
       totalPendingAmount: data.totalPendingAmount,
       totalScholarsCount: data.totalScholarsCount,
+      isHistoricalTerm,
       termLabel,
     });
   };
@@ -58,6 +61,11 @@ export function FinancialAnalyticsCard({
               <Badge variant="outline" className="text-[10px] bg-[#FAF8F5] text-muted-foreground border-line">
                 {termLabel}
               </Badge>
+              {isHistoricalTerm && (
+                <Badge className="text-[10px] bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
+                  Historical Snapshot
+                </Badge>
+              )}
             </div>
             <p className="text-[11px] text-muted-foreground">Disbursement progress & semester imbursement summary</p>
           </div>
@@ -111,7 +119,11 @@ export function FinancialAnalyticsCard({
                 />
               </div>
               <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-                <span>Scholars who have officially received their scholarship check / funds</span>
+                <span>
+                  {isHistoricalTerm
+                    ? "Scholars who received their scholarship check / funds for this term"
+                    : "Scholars who have officially received their scholarship check / funds"}
+                </span>
                 <span className="inline-flex items-center gap-0.5 shrink-0 font-semibold text-[#0a4f42] opacity-80 group-hover:opacity-100">
                   View list
                   <ChevronRight className="size-3 transition-transform group-hover:translate-x-0.5" />
@@ -133,7 +145,7 @@ export function FinancialAnalyticsCard({
                 <span className="text-xs font-bold text-[#14213a]">Undisbursed Scholars</span>
               </div>
               <Badge className="rounded-full bg-amber-100 text-amber-800 border-none text-[10px] font-bold">
-                Pending / Late
+                {isHistoricalTerm ? "No Disbursement" : "Pending / Late"}
               </Badge>
             </div>
 
@@ -152,7 +164,11 @@ export function FinancialAnalyticsCard({
                 />
               </div>
               <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-                <span>Pending authorization or waiting for late Statement of Account (SOA) submissions</span>
+                <span>
+                  {isHistoricalTerm
+                    ? "Scholars without a recorded disbursement for this term"
+                    : "Pending authorization or waiting for late Statement of Account (SOA) submissions"}
+                </span>
                 <span className="inline-flex items-center gap-0.5 shrink-0 font-semibold text-amber-700 opacity-80 group-hover:opacity-100">
                   View list
                   <ChevronRight className="size-3 transition-transform group-hover:translate-x-0.5" />
@@ -179,7 +195,9 @@ export function FinancialAnalyticsCard({
               className="group text-left w-full p-3 rounded-lg border border-line/60 bg-[#FAF8F5]/50 space-y-1 cursor-pointer transition-all hover:border-[#14213a]/40 hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213a]/30"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase">Total to Imburse</span>
+                <span className="text-[10px] font-semibold text-muted-foreground uppercase">
+                  {isHistoricalTerm ? "Total Assessed" : "Total to Imburse"}
+                </span>
                 <ChevronRight className="size-3 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
               </div>
               <p className="text-lg font-black text-[#14213a] tabular-nums">
@@ -195,7 +213,9 @@ export function FinancialAnalyticsCard({
               className="group text-left w-full p-3 rounded-lg border border-line/60 bg-[#FAF8F5]/50 space-y-1 cursor-pointer transition-all hover:border-[#0a4f42]/50 hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a4f42]/30"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold text-[#0a4f42] uppercase">Disbursed to Date</span>
+                <span className="text-[10px] font-semibold text-[#0a4f42] uppercase">
+                  {isHistoricalTerm ? "Total Disbursed" : "Disbursed to Date"}
+                </span>
                 <ChevronRight className="size-3 text-[#0a4f42] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
               </div>
               <p className="text-lg font-black text-[#0a4f42] tabular-nums">{formatPhp(data.totalDisbursedAmount)}</p>
@@ -209,11 +229,15 @@ export function FinancialAnalyticsCard({
               className="group text-left w-full p-3 rounded-lg border border-line/60 bg-[#FAF8F5]/50 space-y-1 cursor-pointer transition-all hover:border-amber-400/70 hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/30"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold text-amber-700 uppercase">Pending Imbursement</span>
+                <span className="text-[10px] font-semibold text-amber-700 uppercase">
+                  {isHistoricalTerm ? "Undisbursed Balance" : "Pending Imbursement"}
+                </span>
                 <ChevronRight className="size-3 text-amber-700 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
               </div>
               <p className="text-lg font-black text-amber-700 tabular-nums">{formatPhp(data.totalPendingAmount)}</p>
-              <p className="text-[10px] text-muted-foreground">Awaiting release or late SOA review</p>
+              <p className="text-[10px] text-muted-foreground">
+                {isHistoricalTerm ? "Unrecorded or undisbursed balance" : "Awaiting release or late SOA review"}
+              </p>
             </button>
           </div>
         </div>

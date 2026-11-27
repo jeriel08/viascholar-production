@@ -22,6 +22,8 @@ interface AcademicAnalyticsCardProps {
   narrative?: string;
   termLabel: string;
   globalThreshold: number;
+  isHistoricalTerm?: boolean;
+  graduationClassYear?: number | null;
   onExplain: (chartType: string, title: string, metrics: Record<string, unknown>) => void;
   onSelectMetric?: (selection: AnalyticsDrilldownSelection) => void;
 }
@@ -31,9 +33,17 @@ export function AcademicAnalyticsCard({
   narrative,
   termLabel,
   globalThreshold,
+  isHistoricalTerm = false,
+  graduationClassYear = null,
   onExplain,
   onSelectMetric,
 }: AcademicAnalyticsCardProps) {
+  const graduatedCount = data.graduatedCount ?? data.graduatingCount;
+  const graduatedPercent = data.graduatedPercent ?? data.graduatingPercent;
+  const nonGraduatedCount = Math.max(0, data.totalScholarsCount - graduatedCount);
+  const nonGraduatedPercent =
+    data.totalScholarsCount > 0 ? Number(((nonGraduatedCount / data.totalScholarsCount) * 100).toFixed(1)) : 0;
+
   const handleExplain = () => {
     onExplain("ACADEMIC_COMPLIANCE_SUMMARY", "Academic & Retention Compliance Overview", {
       unsubmittedGradesPercent: data.unsubmittedGradesPercent,
@@ -46,6 +56,10 @@ export function AcademicAnalyticsCard({
       enrolledCount: data.enrolledCount,
       graduatingPercent: data.graduatingPercent,
       graduatingCount: data.graduatingCount,
+      graduatedPercent,
+      graduatedCount,
+      isHistoricalTerm,
+      graduationClassYear,
       totalScholarsCount: data.totalScholarsCount,
       standing: data.standingBreakdown,
       yearLevels: data.yearLevelBreakdown,
@@ -67,9 +81,16 @@ export function AcademicAnalyticsCard({
               <Badge variant="outline" className="text-[10px] bg-[#FAF8F5] text-muted-foreground border-line">
                 {termLabel}
               </Badge>
+              {isHistoricalTerm && (
+                <Badge className="text-[10px] bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
+                  Historical Snapshot
+                </Badge>
+              )}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Grade submissions, active term enrollment & graduating cohort metrics
+              {isHistoricalTerm
+                ? "Recorded grade submissions, term enrollment & graduate outcomes"
+                : "Grade submissions, active term enrollment & graduating cohort metrics"}
             </p>
           </div>
         </div>
@@ -90,7 +111,7 @@ export function AcademicAnalyticsCard({
       <CardContent className="p-5 space-y-5">
         {/* The 3 Core Academic Metric Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* 1. Unsubmitted Grades */}
+          {/* 1. Unsubmitted / Missing Grades */}
           <button
             type="button"
             onClick={() => onSelectMetric?.({ kind: "UNSUBMITTED_GRADES" })}
@@ -100,10 +121,12 @@ export function AcademicAnalyticsCard({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="size-4 text-rose-600" />
-                <span className="text-xs font-bold text-[#14213a]">Unsubmitted Grades</span>
+                <span className="text-xs font-bold text-[#14213a]">
+                  {isHistoricalTerm ? "Missing Grade Records" : "Unsubmitted Grades"}
+                </span>
               </div>
               <Badge className="rounded-full bg-rose-100 text-rose-800 border-none text-[10px] font-bold">
-                {data.unsubmittedGradesCount} Pending
+                {data.unsubmittedGradesCount} {isHistoricalTerm ? "Unrecorded" : "Pending"}
               </Badge>
             </div>
 
@@ -133,7 +156,7 @@ export function AcademicAnalyticsCard({
             </div>
           </button>
 
-          {/* 2. Not Enrolled Yet */}
+          {/* 2. Not Enrolled Yet / No Enrollment Record */}
           <button
             type="button"
             onClick={() => onSelectMetric?.({ kind: "NOT_ENROLLED" })}
@@ -143,10 +166,12 @@ export function AcademicAnalyticsCard({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <UserX className="size-4 text-amber-600" />
-                <span className="text-xs font-bold text-[#14213a]">Not Enrolled Yet</span>
+                <span className="text-xs font-bold text-[#14213a]">
+                  {isHistoricalTerm ? "No Enrollment Record" : "Not Enrolled Yet"}
+                </span>
               </div>
               <Badge className="rounded-full bg-amber-100 text-amber-800 border-none text-[10px] font-bold">
-                {data.notEnrolledCount} Missing COR
+                {data.notEnrolledCount} {isHistoricalTerm ? "No COR" : "Missing COR"}
               </Badge>
             </div>
 
@@ -176,27 +201,35 @@ export function AcademicAnalyticsCard({
             </div>
           </button>
 
-          {/* 3. Graduating Scholars */}
+          {/* 3. Graduating / Graduated Scholars */}
           <button
             type="button"
-            onClick={() => onSelectMetric?.({ kind: "GRADUATING" })}
+            onClick={() => onSelectMetric?.({ kind: isHistoricalTerm ? "GRADUATED" : "GRADUATING" })}
             className="group text-left w-full rounded-xl border border-line/70 bg-[#FAF8F5]/80 p-4 space-y-3 relative overflow-hidden cursor-pointer transition-all hover:border-[#0a4f42]/50 hover:bg-white hover:shadow-sm hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a4f42]/40"
           >
             <div className="absolute top-0 left-0 h-1 w-full bg-[#0a4f42]" />
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <GraduationCap className="size-4 text-[#0a4f42]" />
-                <span className="text-xs font-bold text-[#14213a]">Graduating Scholars</span>
+                <span className="text-xs font-bold text-[#14213a]">
+                  {isHistoricalTerm ? "Graduated Scholars" : "Graduating Scholars"}
+                </span>
               </div>
               <Badge className="rounded-full bg-[#ddeee3] text-[#0a4f42] border-none text-[10px] font-bold">
-                Senior Cohort
+                {isHistoricalTerm
+                  ? graduationClassYear
+                    ? `Class of ${graduationClassYear}`
+                    : "Graduated"
+                  : "Senior Cohort"}
               </Badge>
             </div>
 
             <div className="flex items-baseline justify-between">
-              <span className="text-3xl font-black text-[#0a4f42] tracking-tight">{data.graduatingPercent}%</span>
+              <span className="text-3xl font-black text-[#0a4f42] tracking-tight">
+                {isHistoricalTerm ? graduatedPercent : data.graduatingPercent}%
+              </span>
               <span className="text-xs font-semibold text-muted-foreground">
-                {data.graduatingCount} of {data.totalScholarsCount} Scholars
+                {isHistoricalTerm ? graduatedCount : data.graduatingCount} of {data.totalScholarsCount} Scholars
               </span>
             </div>
 
@@ -204,12 +237,14 @@ export function AcademicAnalyticsCard({
               <div className="h-2 w-full rounded-full bg-white border border-line/60 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#0a4f42] transition-all"
-                  style={{ width: `${Math.min(100, data.graduatingPercent)}%` }}
+                  style={{ width: `${Math.min(100, isHistoricalTerm ? graduatedPercent : data.graduatingPercent)}%` }}
                 />
               </div>
               <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                 <span>
-                  {data.undergradPercent}% Undergraduates ({data.undergradCount})
+                  {isHistoricalTerm
+                    ? `${nonGraduatedPercent}% Continuing / Other (${nonGraduatedCount})`
+                    : `${data.undergradPercent}% Undergraduates (${data.undergradCount})`}
                 </span>
                 <span className="inline-flex items-center gap-0.5 font-semibold text-[#0a4f42] opacity-80 group-hover:opacity-100">
                   View list
