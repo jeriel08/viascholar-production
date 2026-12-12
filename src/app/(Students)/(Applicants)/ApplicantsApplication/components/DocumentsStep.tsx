@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,9 +18,15 @@ import {
 } from "@/lib/api/documents";
 import { resolveApplicantDocType, startExtractionTimer } from "@/lib/extraction-timer";
 import { DocumentListItem } from "./DocumentListItem";
+import {
+  createDefaultPageSlots,
+  getOrderedSlotFiles,
+  type PageSlot,
+} from "./DocumentPageSlots";
 import { DocumentReviewDialog } from "./DocumentReviewDialog";
 import { DocumentStatusBanner } from "./DocumentStatusBanner";
 import { DocumentUploadCard } from "./DocumentUploadCard";
+import { ReplaceDocumentDialog } from "./ReplaceDocumentDialog";
 import {
   getDefaultDocumentType,
   isInvalidOrMismatchedDoc,
@@ -63,7 +69,7 @@ export function DocumentsStep({
   isSubmitted = false,
   isSubmittingApp = false,
 }: DocumentsStepProps) {
-  const [picked, setPicked] = useState<File[]>([]);
+  const [slots, setSlots] = useState<PageSlot[]>(createDefaultPageSlots);
   const [uploading, setUploading] = useState(false);
   const [phase, setPhase] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -75,9 +81,7 @@ export function DocumentsStep({
   const [reviewTarget, setReviewTarget] = useState<ScholarDocument | null>(
     null,
   );
-  const replaceInputRef = useRef<HTMLInputElement>(null);
-  const [replaceTarget, setReplaceTarget] = useState<number | null>(null);
-  const [confirmReplaceTarget, setConfirmReplaceTarget] =
+  const [replaceDocTarget, setReplaceDocTarget] =
     useState<ScholarDocument | null>(null);
   const [retryingId, setRetryingId] = useState<number | null>(null);
 
@@ -110,21 +114,16 @@ export function DocumentsStep({
     }
   }
 
-  function pickFiles(list: FileList | null) {
-    if (!list) return;
-    const files = Array.from(list);
+  async function handleUpload() {
+    const files = getOrderedSlotFiles(slots);
+    if (files.length === 0) {
+      setError("Please attach at least Front / Page 1 before uploading.");
+      return;
+    }
+
     const violation = validateChosenFiles(files);
     if (violation) {
       setError(violation);
-      return;
-    }
-    setError("");
-    setPicked(files);
-  }
-
-  async function handleUpload() {
-    if (picked.length === 0) {
-      setError("Choose at least one file to upload.");
       return;
     }
 
@@ -132,12 +131,12 @@ export function DocumentsStep({
     setError("");
     try {
       setPhase(
-        picked.length > 1
+        files.length > 1
           ? "Uploading files (merging all pages into 1 PDF)..."
           : "Uploading & analyzing...",
       );
-      await onUpload(picked, targetDocType);
-      setPicked([]);
+      await onUpload(files, targetDocType);
+      setSlots(createDefaultPageSlots());
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to upload documents.",
@@ -148,32 +147,18 @@ export function DocumentsStep({
     }
   }
 
-  async function handleReplaceSelected(list: FileList | null) {
-    if (!list || list.length === 0 || replaceTarget === null) return;
-    const files = Array.from(list);
-    const violation = validateChosenFiles(files);
-    if (violation) {
-      setError(violation);
-      return;
-    }
-
-    setActingId(replaceTarget);
+  async function handleConfirmReplace(documentId: number, files: File[]) {
+    setActingId(documentId);
     setError("");
     try {
-      await onReplace(replaceTarget, files);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to replace document.",
-      );
+      await onReplace(documentId, files);
     } finally {
       setActingId(null);
-      setReplaceTarget(null);
-      if (replaceInputRef.current) replaceInputRef.current.value = "";
     }
   }
 
   function handleRequestReplace(doc: ScholarDocument) {
-    setConfirmReplaceTarget(doc);
+    setReplaceDocTarget(doc);
   }
 
   async function handleDelete() {
@@ -203,9 +188,9 @@ export function DocumentsStep({
       {shouldShowUploadCard && (
         <DocumentUploadCard
           currentYearLevel={currentYearLevel}
-          picked={picked}
-          onPickFiles={pickFiles}
-          onRemovePicked={(f) => setPicked((p) => p.filter((x) => x !== f))}
+          slots={slots}
+          onSlotsChange={setSlots}
+          onError={setError}
           onUpload={handleUpload}
           uploading={uploading}
           phase={phase}
@@ -244,16 +229,6 @@ export function DocumentsStep({
               />
             ))
           )}
-          <input
-            ref={replaceInputRef}
-            type="file"
-            multiple
-            accept=".jpg,.jpeg,.png,.webp,.pdf"
-            className="hidden"
-            aria-hidden="true"
-            tabIndex={-1}
-            onChange={(e) => handleReplaceSelected(e.target.files)}
-          />
         </CardContent>
       </Card>
 
@@ -300,26 +275,11 @@ export function DocumentsStep({
         </div>
       </div>
 
-      <ConfirmDialog
-        open={confirmReplaceTarget !== null}
-        onOpenChange={(open) => !open && setConfirmReplaceTarget(null)}
-        title="Replace document?"
-        description={
-          confirmReplaceTarget
-            ? confirmReplaceTarget.status === "PASSED_PRECHECK"
-              ? `${confirmReplaceTarget.document_type} has passed AI pre-check. Uploading a new file will discard current extracted grades and restart AI extraction with the new file. Are you sure you want to proceed?`
-              : `Uploading a new file will replace ${confirmReplaceTarget.document_type}. Do you want to proceed?`
-            : "Uploading a new file will replace this document."
-        }
-        confirmLabel="Choose New File"
-        onConfirm={async () => {
-          if (!confirmReplaceTarget) return;
-          setReplaceTarget(confirmReplaceTarget.document_id);
-          setConfirmReplaceTarget(null);
-          setTimeout(() => {
-            replaceInputRef.current?.click();
-          }, 100);
-        }}
+      <ReplaceDocumentDialog
+        document={replaceDocTarget}
+        currentYearLevel={currentYearLevel}
+        onOpenChange={(open) => !open && setReplaceDocTarget(null)}
+        onConfirmReplace={handleConfirmReplace}
       />
 
       <ConfirmDialog

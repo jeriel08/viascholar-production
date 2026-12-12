@@ -1,22 +1,16 @@
 "use client";
 
-import { FileText, GraduationCap, Info, Loader2, UploadCloud, X } from "lucide-react";
+import { FileText, GraduationCap, Info, Loader2, UploadCloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DocumentPageSlots, getOrderedSlotFiles, type PageSlot } from "./DocumentPageSlots";
 import { getRequiredDocumentInfo } from "./wizard-helpers";
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 interface DocumentUploadCardProps {
   currentYearLevel: number;
-  picked: File[];
-  onPickFiles: (files: FileList | null) => void;
-  onRemovePicked: (file: File) => void;
+  slots: PageSlot[];
+  onSlotsChange: (slots: PageSlot[]) => void;
+  onError: (message: string) => void;
   onUpload: () => Promise<void>;
   uploading: boolean;
   phase: string | null;
@@ -27,9 +21,9 @@ interface DocumentUploadCardProps {
 
 export function DocumentUploadCard({
   currentYearLevel,
-  picked,
-  onPickFiles,
-  onRemovePicked,
+  slots,
+  onSlotsChange,
+  onError,
   onUpload,
   uploading,
   phase,
@@ -38,15 +32,16 @@ export function DocumentUploadCard({
   hasDocuments,
 }: DocumentUploadCardProps) {
   const reqInfo = getRequiredDocumentInfo(currentYearLevel);
+  const selectedCount = getOrderedSlotFiles(slots).length;
 
   return (
     <Card className="rounded-[18px]! border-border bg-white shadow-xs">
-      <CardHeader>
+      <CardHeader className="px-4 sm:px-6">
         <CardTitle className="text-lg! text-navy">Upload your grades</CardTitle>
         <CardDescription className="text-sm!">{reqInfo.uploadPrompt}</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {/* Requirement & Auto-Detection Specification Banner (Replaces redundant dropdown) */}
+      <CardContent className="flex flex-col gap-4 px-4 sm:px-6">
+        {/* Requirement & Auto-Detection Specification Banner */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-sky-100 bg-sky-50/50 p-3.5 sm:p-4 dark:border-sky-900/40 dark:bg-sky-950/20">
           <div className="flex items-start gap-3">
             <div className="hidden sm:flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300">
@@ -74,43 +69,13 @@ export function DocumentUploadCard({
           </span>
         </p>
 
-        <div>
-          <Input
-            type="file"
-            multiple
-            accept=".jpg,.jpeg,.png,.webp,.pdf"
-            onChange={(e) => onPickFiles(e.target.files)}
-            aria-label="Choose document files"
-            className="h-11! bg-white! text-sm! md:text-sm!"
-          />
-          {picked.length > 1 && (
-            <p className="mt-2 text-xs font-semibold text-navy">
-              {picked.length} files selected · Will be parsed and merged into a single multi-page PDF on the server.
-            </p>
-          )}
-          {picked.length > 0 && (
-            <ul className="mt-2 flex flex-col gap-1.5">
-              {picked.map((f) => (
-                <li
-                  key={`${f.name}-${f.size}`}
-                  className="flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2"
-                >
-                  <span className="min-w-0 truncate text-sm text-navy">
-                    {f.name} <span className="text-xs text-muted-foreground tabular-nums">({formatBytes(f.size)})</span>
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${f.name}`}
-                    onClick={() => onRemovePicked(f)}
-                    className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:text-navy"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <DocumentPageSlots
+          slots={slots}
+          onChange={onSlotsChange}
+          currentYearLevel={currentYearLevel}
+          disabled={uploading}
+          onError={onError}
+        />
 
         {error && (
           <div className="rounded-[10px] border border-destructive/30 bg-bad-bg px-3.5 py-3 text-sm leading-relaxed text-destructive">
@@ -123,7 +88,7 @@ export function DocumentUploadCard({
             type="button"
             className="h-11 px-5 text-sm! shadow-xs w-full sm:w-auto shrink-0"
             onClick={onUpload}
-            disabled={uploading || picked.length === 0}
+            disabled={uploading || selectedCount === 0}
           >
             {uploading ? <Loader2 className="size-4 animate-spin" /> : <UploadCloud className="size-4" />}
             {uploading ? "Uploading..." : reqInfo.uploadButtonLabel}

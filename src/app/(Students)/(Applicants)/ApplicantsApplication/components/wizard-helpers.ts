@@ -77,7 +77,7 @@ export function getRequiredDocumentInfo(yearLevel: number = 1) {
       description:
         "Students in 2nd Year and above are required to submit an official College Transcript of Records (TOR). High school report cards (Form 138 / Form 9) are not accepted.",
       uploadPrompt:
-        "Upload your official College Transcript of Records (TOR). Single or multi-page PDFs and images are supported.",
+        "Upload your official College Transcript of Records (TOR). Use Page 1 (Front) and Page 2 (Back) for separate pages, or add more pages for multi-page transcripts.",
       uploadButtonLabel: "Upload Transcript of Records (TOR)",
       mismatchMessage: `${yearLabel} applicants (2nd Year and above) are required to submit an official College Transcript of Records (TOR). High School Form 138 / Form 9 cannot be accepted. Please remove this document and upload your official TOR.`,
     };
@@ -92,7 +92,7 @@ export function getRequiredDocumentInfo(yearLevel: number = 1) {
     description:
       "1st-year applicants are only allowed to submit their Senior High School Form 138 or Form 9 (SF9) report card. College transcripts (TOR) cannot be accepted.",
     uploadPrompt:
-      "Upload your Grade 12 Senior High School Form 138 or Form 9 (SF9). If your report card has multiple pages (e.g., front & back), select both files.",
+      "Upload your Grade 12 Senior High School Form 138 or Form 9 (SF9). Drop the front and back pages in the boxes below, or upload a single combined PDF in Front / Page 1.",
     uploadButtonLabel: "Upload Form 138 / Form 9",
     mismatchMessage:
       "1st-year applicants are only allowed to submit Senior High School Form 138 or Form 9 (SF9). College transcripts (TOR) cannot be accepted. Please remove this document and upload your high school report card.",
@@ -169,6 +169,7 @@ export function getWizardSteps(yearLevel: number = 1): Array<{ step: WizardStep;
 
 const ALLOWED_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "pdf"];
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_DOCUMENT_PAGES = 10;
 
 export function validateChosenFiles(files: File[]): string | null {
   for (const f of files) {
