@@ -139,7 +139,7 @@ export function register(data: {
   middle_name?: string;
   last_name: string;
   suffix?: string;
-  gender?: string;
+  gender: string;
   phone_number: string;
 }) {
   return apiPost<RegisterResponse | MfaChallengeResponse>(`${B}/register`, data);

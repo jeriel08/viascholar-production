@@ -142,7 +142,7 @@ function SignUpForm({ onMfaRequired }: { onMfaRequired: (challenge: MfaChallenge
         ...(parseResult.data.middleName ? { middle_name: parseResult.data.middleName } : {}),
         last_name: parseResult.data.lastName,
         ...(parseResult.data.suffix ? { suffix: parseResult.data.suffix } : {}),
-        ...(parseResult.data.gender ? { gender: parseResult.data.gender } : {}),
+        gender: parseResult.data.gender,
         phone_number: parseResult.data.phone,
       });
     } catch (err: unknown) {
@@ -220,21 +220,30 @@ function SignUpForm({ onMfaRequired }: { onMfaRequired: (challenge: MfaChallenge
         </Select>
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="signup-gender" className="text-[0.94rem] font-medium text-navy">
-          Gender (Optional)
+        <Label
+          htmlFor="signup-gender"
+          className={cn("text-[0.94rem] font-medium transition-colors", errors.gender ? "text-bad" : "text-navy")}
+        >
+          Gender
         </Label>
         <Select
-          value={gender || "__NONE__"}
+          value={gender}
           onValueChange={(v) => {
-            setGender(v === "__NONE__" ? "" : v);
+            setGender(v);
             clearError("gender");
           }}
         >
-          <SelectTrigger id="signup-gender" className="h-10 w-full">
+          <SelectTrigger
+            id="signup-gender"
+            aria-invalid={!!errors.gender}
+            className={cn(
+              "h-10 w-full transition-colors",
+              errors.gender && "border-bad/80 focus-visible:border-bad focus-visible:ring-bad/30 dark:border-bad",
+            )}
+          >
             <SelectValue placeholder="Select gender" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__NONE__">Prefer to leave blank</SelectItem>
             {GENDER_OPTIONS.map((option) => (
               <SelectItem key={option} value={option}>
                 {option}
@@ -242,6 +251,7 @@ function SignUpForm({ onMfaRequired }: { onMfaRequired: (challenge: MfaChallenge
             ))}
           </SelectContent>
         </Select>
+        {errors.gender && <p className="text-[0.8rem] font-medium text-bad">{errors.gender}</p>}
       </div>
       <InputField
         id="signup-email"

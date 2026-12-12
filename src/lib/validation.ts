@@ -224,7 +224,9 @@ export const signUpSchema = z
       .max(100, "Last name is too long.")
       .regex(/^[a-zA-ZÀ-ÿñÑ\s]+$/, "Last name cannot contain numbers or special characters."),
     suffix: z.string().trim().max(30, "Suffix is too long.").optional(),
-    gender: z.string().trim().max(30, "Gender selection is invalid.").optional(),
+    gender: z.enum(GENDER_OPTIONS, {
+      error: "Please select your gender.",
+    }),
     email: z
       .string()
       .trim()
