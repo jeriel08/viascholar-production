@@ -434,187 +434,184 @@ export function ApplicationStep({
             </Field>
           </div>
 
-          <div className="space-y-2">
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 items-start">
-              <Field
-                id="app-course"
-                label="Program"
-                required
-                error={fieldErrors.course_of_study}
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 items-start">
+            <Field
+              id="app-course"
+              label="Program"
+              required
+              error={fieldErrors.course_of_study}
+            >
+              <Combobox<ComboboxOption>
+                items={programOptions}
+                value={selectedProgramOption}
+                onValueChange={(selected) => {
+                  if (!selected) {
+                    set("course_of_study", "");
+                    return;
+                  }
+                  set("course_of_study", selected.value);
+                }}
+                filter={(item, query) => {
+                  const q = query.trim().toLowerCase();
+                  if (!q) return true;
+                  const text =
+                    `${item.label} ${item.code ?? ""} ${item.value}`.toLowerCase();
+                  return text.includes(q);
+                }}
+                itemToStringValue={(item) => item?.label ?? ""}
+                isItemEqualToValue={(a, b) => a?.value === b?.value}
+                disabled={loadingOptions}
               >
-                <Combobox<ComboboxOption>
-                  items={programOptions}
-                  value={selectedProgramOption}
-                  onValueChange={(selected) => {
-                    if (!selected) {
-                      set("course_of_study", "");
-                      return;
-                    }
-                    set("course_of_study", selected.value);
-                  }}
-                  filter={(item, query) => {
-                    const q = query.trim().toLowerCase();
-                    if (!q) return true;
-                    const text =
-                      `${item.label} ${item.code ?? ""} ${item.value}`.toLowerCase();
-                    return text.includes(q);
-                  }}
-                  itemToStringValue={(item) => item?.label ?? ""}
-                  isItemEqualToValue={(a, b) => a?.value === b?.value}
-                  disabled={loadingOptions}
-                >
-                  <ComboboxInput
-                    id="app-course"
-                    placeholder={
-                      loadingOptions
-                        ? "Loading programs..."
-                        : "Type or search your program..."
-                    }
-                    className={`w-full ${FIELD_INPUT} rounded-md border border-input`}
-                    showClear
-                  />
-                  <ComboboxContent className="bg-white border border-border shadow-lg z-50">
-                    <ComboboxEmpty className="p-3 text-center">
-                      <p className="text-xs text-muted-foreground">
-                        No matching accredited programs found.
-                      </p>
-                    </ComboboxEmpty>
-                    <ComboboxList className="max-h-60 overflow-y-auto p-1">
-                      {(item: ComboboxOption) => (
-                        <ComboboxItem
-                          key={item.value}
-                          value={item}
-                          className="py-2 px-2.5 cursor-pointer rounded-md hover:bg-slate-50 transition-colors"
-                        >
-                          <div className="flex flex-col text-left min-w-0 pr-4">
-                            <span className="text-sm font-medium text-foreground">
-                              {item.label}
-                            </span>
-                            {item.category && (
-                              <span className="text-[11px] text-muted-foreground">
-                                {item.category}
-                              </span>
-                            )}
-                          </div>
-                        </ComboboxItem>
-                      )}
-                    </ComboboxList>
-                  </ComboboxContent>
-                </Combobox>
-              </Field>
-
-              <Field
-                id="app-school-name"
-                label="School name"
-                required
-                error={fieldErrors.school_name}
-              >
-                <Combobox<ComboboxOption>
-                  items={schoolOptions}
-                  value={selectedSchoolOption}
-                  onValueChange={(selected) => {
-                    if (!selected) {
-                      set("school_name", "");
-                      set("school_address", "");
-                      return;
-                    }
-                    set("school_name", selected.value);
-                    const chosenSchool = schools.find(
-                      (s) =>
-                        stripSchoolParentheses(s.school_name).toLowerCase() ===
-                        selected.value.toLowerCase(),
-                    );
-                    set(
-                      "school_address",
-                      chosenSchool?.address?.trim() ||
-                        "Partner Institution Campus",
-                    );
-                  }}
-                  filter={(item, query) => {
-                    const q = query.trim().toLowerCase();
-                    if (!q) return true;
-                    const text =
-                      `${item.label} ${item.code ?? ""} ${item.value}`.toLowerCase();
-                    return text.includes(q);
-                  }}
-                  itemToStringValue={(item) => item?.label ?? ""}
-                  isItemEqualToValue={(a, b) => a?.value === b?.value}
-                  disabled={loadingOptions}
-                >
-                  <ComboboxInput
-                    id="app-school-name"
-                    placeholder={
-                      loadingOptions
-                        ? "Loading schools..."
-                        : "Type or search school name or acronym (e.g. USEP, UM, ADDU)..."
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "(" || e.key === ")") {
-                        e.preventDefault();
-                      }
-                    }}
-                    className={`w-full ${FIELD_INPUT} rounded-md border border-input`}
-                    showClear
-                  />
-                  <ComboboxContent className="bg-white border border-border shadow-lg z-50">
-                    <ComboboxEmpty className="p-3 text-center">
-                      <p className="text-xs text-muted-foreground">
-                        No matching accredited schools found.
-                      </p>
-                    </ComboboxEmpty>
-                    <ComboboxList className="max-h-60 overflow-y-auto p-1">
-                      {(item: ComboboxOption) => (
-                        <ComboboxItem
-                          key={item.value}
-                          value={item}
-                          className="py-2 px-2.5 cursor-pointer rounded-md hover:bg-slate-50 transition-colors"
-                        >
-                          <div className="flex flex-col text-left min-w-0 pr-4">
-                            <span className="text-sm font-medium text-foreground">
-                              {item.label}
-                            </span>
-                            {item.address && (
-                              <span className="text-[11px] text-muted-foreground truncate">
-                                {item.address}
-                              </span>
-                            )}
-                          </div>
-                        </ComboboxItem>
-                      )}
-                    </ComboboxList>
-                  </ComboboxContent>
-                </Combobox>
-                {values.school_address &&
-                  values.school_address !== "Partner Institution Campus" &&
-                  selectedSchoolOption && (
-                    <p className="mt-1.5 text-xs text-muted-foreground">
-                      <span className="font-semibold text-navy/70">
-                        Campus:
-                      </span>{" "}
-                      {values.school_address}
+                <ComboboxInput
+                  id="app-course"
+                  placeholder={
+                    loadingOptions
+                      ? "Loading programs..."
+                      : "Type or search your program..."
+                  }
+                  className={`w-full ${FIELD_INPUT} rounded-md border border-input`}
+                  showClear
+                />
+                <ComboboxContent className="bg-white border border-border shadow-lg z-50">
+                  <ComboboxEmpty className="p-3 text-center">
+                    <p className="text-xs text-muted-foreground">
+                      No matching accredited programs found.
                     </p>
-                  )}
-              </Field>
-            </div>
+                  </ComboboxEmpty>
+                  <ComboboxList className="max-h-60 overflow-y-auto p-1">
+                    {(item: ComboboxOption) => (
+                      <ComboboxItem
+                        key={item.value}
+                        value={item}
+                        className="py-2 px-2.5 cursor-pointer rounded-md hover:bg-slate-50 transition-colors"
+                      >
+                        <div className="flex flex-col text-left min-w-0 pr-4">
+                          <span className="text-sm font-medium text-foreground">
+                            {item.label}
+                          </span>
+                          {item.category && (
+                            <span className="text-[11px] text-muted-foreground">
+                              {item.category}
+                            </span>
+                          )}
+                        </div>
+                      </ComboboxItem>
+                    )}
+                  </ComboboxList>
+                </ComboboxContent>
+              </Combobox>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                School or program not listed?{" "}
+                <a
+                  href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+                    staffContacts.grantor_email,
+                  )}&cc=${encodeURIComponent(staffContacts.coordinator_email)}&su=${encodeURIComponent(
+                    "[ViaScholar] Request to Add School or Academic Program",
+                  )}&body=${encodeURIComponent(
+                    "Hello ViaScholar Team,\n\nI would like to request adding my school and/or academic program to the application options:\n\n- School Name: \n- Campus Address: \n- Program Name: \n\nThank you!",
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-navy underline underline-offset-2 hover:text-navy/80"
+                >
+                  Email the Grantor (CC: Coordinator) via Gmail
+                </a>
+                .
+              </p>
+            </Field>
 
-            <p className="text-xs text-muted-foreground">
-              School or program not listed?{" "}
-              <a
-                href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
-                  staffContacts.grantor_email,
-                )}&cc=${encodeURIComponent(staffContacts.coordinator_email)}&su=${encodeURIComponent(
-                  "[ViaScholar] Request to Add School or Academic Program",
-                )}&body=${encodeURIComponent(
-                  "Hello ViaScholar Team,\n\nI would like to request adding my school and/or academic program to the application options:\n\n- School Name: \n- Campus Address: \n- Program Name: \n\nThank you!",
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-navy underline underline-offset-2 hover:text-navy/80"
+            <Field
+              id="app-school-name"
+              label="School name"
+              required
+              error={fieldErrors.school_name}
+            >
+              <Combobox<ComboboxOption>
+                items={schoolOptions}
+                value={selectedSchoolOption}
+                onValueChange={(selected) => {
+                  if (!selected) {
+                    set("school_name", "");
+                    set("school_address", "");
+                    return;
+                  }
+                  set("school_name", selected.value);
+                  const chosenSchool = schools.find(
+                    (s) =>
+                      stripSchoolParentheses(s.school_name).toLowerCase() ===
+                      selected.value.toLowerCase(),
+                  );
+                  set(
+                    "school_address",
+                    chosenSchool?.address?.trim() ||
+                      "Partner Institution Campus",
+                  );
+                }}
+                filter={(item, query) => {
+                  const q = query.trim().toLowerCase();
+                  if (!q) return true;
+                  const text =
+                    `${item.label} ${item.code ?? ""} ${item.value}`.toLowerCase();
+                  return text.includes(q);
+                }}
+                itemToStringValue={(item) => item?.label ?? ""}
+                isItemEqualToValue={(a, b) => a?.value === b?.value}
+                disabled={loadingOptions}
               >
-                Email the Grantor (CC: Coordinator) via Gmail
-              </a>
-              .
-            </p>
+                <ComboboxInput
+                  id="app-school-name"
+                  placeholder={
+                    loadingOptions
+                      ? "Loading schools..."
+                      : "Type or search school name or acronym (e.g. USEP, UM, ADDU)..."
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "(" || e.key === ")") {
+                      e.preventDefault();
+                    }
+                  }}
+                  className={`w-full ${FIELD_INPUT} rounded-md border border-input`}
+                  showClear
+                />
+                <ComboboxContent className="bg-white border border-border shadow-lg z-50">
+                  <ComboboxEmpty className="p-3 text-center">
+                    <p className="text-xs text-muted-foreground">
+                      No matching accredited schools found.
+                    </p>
+                  </ComboboxEmpty>
+                  <ComboboxList className="max-h-60 overflow-y-auto p-1">
+                    {(item: ComboboxOption) => (
+                      <ComboboxItem
+                        key={item.value}
+                        value={item}
+                        className="py-2 px-2.5 cursor-pointer rounded-md hover:bg-slate-50 transition-colors"
+                      >
+                        <div className="flex flex-col text-left min-w-0 pr-4">
+                          <span className="text-sm font-medium text-foreground">
+                            {item.label}
+                          </span>
+                          {item.address && (
+                            <span className="text-[11px] text-muted-foreground truncate">
+                              {item.address}
+                            </span>
+                          )}
+                        </div>
+                      </ComboboxItem>
+                    )}
+                  </ComboboxList>
+                </ComboboxContent>
+              </Combobox>
+              {values.school_address &&
+                values.school_address !== "Partner Institution Campus" &&
+                selectedSchoolOption && (
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    <span className="font-semibold text-navy/70">
+                      Campus:
+                    </span>{" "}
+                    {values.school_address}
+                  </p>
+                )}
+            </Field>
           </div>
 
           <Field

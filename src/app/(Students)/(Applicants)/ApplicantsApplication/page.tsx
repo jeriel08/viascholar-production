@@ -17,6 +17,7 @@ import {
   type ScholarDocument,
   uploadDocuments,
 } from "@/lib/api/documents";
+import { getStaffContacts, listAcademicPrograms, listSchools } from "@/lib/api/settings";
 import { endExtractionTimer, resolveApplicantDocType, startExtractionTimer } from "@/lib/extraction-timer";
 import type { ApplicationFormValues } from "@/lib/validation";
 import { ApplicationStep } from "./components/ApplicationStep";
@@ -58,6 +59,9 @@ export default function ApplicantsApplicationPage() {
   const fetchAll = useCallback(async () => {
     setLoading(true);
     setLoadError("");
+    void listAcademicPrograms(true).catch(() => undefined);
+    void listSchools(true).catch(() => undefined);
+    void getStaffContacts().catch(() => undefined);
     try {
       const [app, docs] = await Promise.all([
         getMyApplication().catch((err: unknown) => {
