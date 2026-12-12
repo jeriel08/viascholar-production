@@ -354,7 +354,30 @@ function SignUpForm({ onMfaRequired }: { onMfaRequired: (challenge: MfaChallenge
           setAgree(v === true);
           clearError("agree");
         }}
-        label="I agree to the Terms and Privacy Policy"
+        label={
+          <>
+            I agree to the{" "}
+            <Link
+              href="/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="font-semibold text-navy underline underline-offset-2 hover:text-amber"
+            >
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link
+              href="/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="font-semibold text-navy underline underline-offset-2 hover:text-amber"
+            >
+              Privacy Policy
+            </Link>
+          </>
+        }
         className={cn("mb-1", errors.agree && "text-bad")}
         labelClassName="text-[0.76rem] min-[360px]:text-[0.8rem] sm:text-[0.88rem] whitespace-normal min-[350px]:whitespace-nowrap"
       />

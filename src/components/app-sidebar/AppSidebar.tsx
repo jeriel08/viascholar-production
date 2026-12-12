@@ -300,6 +300,16 @@ export function AppSidebar({ role, ...props }: AppSidebarProps) {
               </TooltipContent>
             </Tooltip>
           </div>
+
+          <div className="flex items-center justify-center gap-2.5 px-2 pt-0.5 text-[0.72rem] text-white/50 group-data-[collapsible=icon]:hidden">
+            <Link href="/privacy" className="transition-colors hover:text-white">
+              Privacy Policy
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/terms" className="transition-colors hover:text-white">
+              Terms of Service
+            </Link>
+          </div>
         </SidebarFooter>
       </div>
 

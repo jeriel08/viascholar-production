@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Container } from "./shared";
 
 const EXPLORE_LINKS = ["About", "Qualifications", "Requirements", "Reviews", "FAQ", "Contact"];
@@ -71,7 +72,15 @@ export function Footer() {
 
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/10 pt-5">
           <p className="text-[0.85rem] text-white/50">© 2026 ViaScholar. All rights reserved.</p>
-          <p className="text-[0.85rem] text-white/50">CRDC Private Scholarship Program</p>
+          <div className="flex flex-wrap items-center gap-4 text-[0.85rem] text-white/60">
+            <Link href="/privacy" className="transition-colors hover:text-amber">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="transition-colors hover:text-amber">
+              Terms of Service
+            </Link>
+            <span className="hidden text-white/50 sm:inline">CRDC Private Scholarship Program</span>
+          </div>
         </div>
       </Container>
     </footer>
