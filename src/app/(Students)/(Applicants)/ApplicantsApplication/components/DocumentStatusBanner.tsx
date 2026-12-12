@@ -3,13 +3,13 @@ import type { ScholarDocument } from "@/lib/api/documents";
 import { formatYearLevelLabel } from "@/lib/validation";
 
 interface DocumentStatusBannerProps {
-  shouldShowUploadCard: boolean;
+  hasConfirmedDoc: boolean;
   currentYearLevel: number;
   mismatchedDoc?: ScholarDocument | null;
 }
 
 export function DocumentStatusBanner({
-  shouldShowUploadCard,
+  hasConfirmedDoc,
   currentYearLevel,
   mismatchedDoc,
 }: DocumentStatusBannerProps) {
@@ -30,7 +30,7 @@ export function DocumentStatusBanner({
     );
   }
 
-  if (!shouldShowUploadCard) {
+  if (hasConfirmedDoc) {
     return (
       <div className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-50/80 p-4 text-sm text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-200">
         <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />

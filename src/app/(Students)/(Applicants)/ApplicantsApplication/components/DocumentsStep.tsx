@@ -94,8 +94,7 @@ export function DocumentsStep({
     documents.some(
       (d) => d.status === "STUDENT_CONFIRMED" || d.status === "VERIFIED",
     );
-  const hasNeedsReupload = documents.some((d) => d.status === "NEEDS_REUPLOAD");
-  const shouldShowUploadCard = !hasConfirmedDoc || hasNeedsReupload;
+  const shouldShowUploadCard = documents.length === 0 && !hasConfirmedDoc;
 
   async function handleRetryOcr(docId: number) {
     try {
@@ -180,7 +179,7 @@ export function DocumentsStep({
   return (
     <div className="flex flex-col gap-4">
       <DocumentStatusBanner
-        shouldShowUploadCard={shouldShowUploadCard}
+        hasConfirmedDoc={hasConfirmedDoc}
         currentYearLevel={currentYearLevel}
         mismatchedDoc={mismatchedDoc}
       />
@@ -203,10 +202,10 @@ export function DocumentsStep({
       <Card className="rounded-[18px]! border-border bg-white shadow-xs">
         <CardHeader>
           <CardTitle className="text-lg! text-navy">
-            My documents ({documents.length})
+            {documents.length === 1 ? "My document" : `My documents (${documents.length})`}
           </CardTitle>
           <CardDescription className="text-sm!">
-            Confirm each document so coordinators can verify it.
+            Review and confirm your uploaded document, or replace/remove it if you need to upload a different file.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">

@@ -33,6 +33,7 @@ export function DocumentListItem({
   const meta = docStatusMeta(doc.status);
   const confirmable = CONFIRMABLE.includes(doc.status);
   const isLocked = doc.status === "STUDENT_CONFIRMED" || doc.status === "VERIFIED";
+  const isRejected = doc.status === "REJECTED";
 
   // Check if document type fundamentally contradicts applicant's year level or was flagged as invalid type
   const isMismatch = isInvalidOrMismatchedDoc(doc, currentYearLevel);
@@ -111,7 +112,7 @@ export function DocumentListItem({
               <Loader2 className="size-3.5 animate-spin text-sky-600" />
               View Progress
             </Button>
-          ) : isMismatch ? (
+          ) : isMismatch || isRejected ? (
             <div className="grid grid-cols-3 gap-2 w-full sm:flex sm:w-auto">
               <Button
                 type="button"
@@ -131,7 +132,7 @@ export function DocumentListItem({
                 className="h-8 gap-1.5 text-xs! text-navy w-full sm:w-auto"
                 onClick={() => onRequestReplace(doc)}
                 disabled={busy}
-                title="Replace with correct document"
+                title={isMismatch ? "Replace with correct document" : "Replace document"}
               >
                 <RefreshCw className="size-3.5" />
                 <span>Replace</span>
@@ -143,19 +144,19 @@ export function DocumentListItem({
                 className="h-8 gap-1.5 text-xs! w-full sm:w-auto"
                 onClick={() => onRequestDelete(doc)}
                 disabled={busy}
-                title="Remove invalid document"
+                title={isMismatch ? "Remove invalid document" : "Remove document"}
               >
                 <Trash2 className="size-3.5" />
                 <span>Remove</span>
               </Button>
             </div>
           ) : doc.status === "NEEDS_REUPLOAD" ? (
-            <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:w-auto">
+            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 text-xs! text-navy border-amber-300 bg-amber-50/60 hover:bg-amber-100/80 dark:border-amber-800 dark:bg-amber-950/30 w-full sm:w-auto"
+                className="h-8 gap-1.5 text-xs! text-navy border-amber-300 bg-amber-50/60 hover:bg-amber-100/80 dark:border-amber-800 dark:bg-amber-950/30 flex-1 sm:flex-initial"
                 onClick={() => onRetryOcr(doc.document_id)}
                 disabled={busy || retrying}
                 title="Retry AI OCR analysis"
@@ -169,8 +170,20 @@ export function DocumentListItem({
               </Button>
               <Button
                 type="button"
+                variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 text-xs! w-full sm:w-auto"
+                className="h-8 gap-1.5 text-xs! text-navy flex-1 sm:flex-initial"
+                onClick={() => onRequestReplace(doc)}
+                disabled={busy}
+                title="Replace uploaded document"
+              >
+                <RefreshCw className="size-3.5" />
+                Replace
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 gap-1.5 text-xs! flex-1 sm:flex-initial"
                 onClick={() => onReview(doc)}
                 disabled={busy}
               >
@@ -203,25 +216,27 @@ export function DocumentListItem({
           )}
         </div>
 
-        {!isLocked && !isMismatch && (
+        {!isLocked && !isMismatch && !isRejected && (
           <TooltipProvider delayDuration={150}>
             <div className="flex items-center gap-1 shrink-0">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Replace ${doc.document_type} (select file or files)`}
-                    className="size-8 text-muted-foreground hover:text-navy cursor-pointer"
-                    onClick={() => onRequestReplace(doc)}
-                    disabled={busy}
-                  >
-                    <RefreshCw className="size-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top">Replace file</TooltipContent>
-              </Tooltip>
+              {doc.status !== "NEEDS_REUPLOAD" && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Replace ${doc.document_type} (select file or files)`}
+                      className="size-8 text-muted-foreground hover:text-navy cursor-pointer"
+                      onClick={() => onRequestReplace(doc)}
+                      disabled={busy}
+                    >
+                      <RefreshCw className="size-3.5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">Replace file</TooltipContent>
+                </Tooltip>
+              )}
 
               <Tooltip>
                 <TooltipTrigger asChild>
