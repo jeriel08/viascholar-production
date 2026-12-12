@@ -223,10 +223,21 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
           if (isMe) {
             showToastRef.current("🎉 Congratulations! You have been officially promoted to Scholar!", "success");
-            refreshUserRef.current().then(() => {
-              if (typeof window !== "undefined" && window.location.pathname.startsWith("/Applicants")) {
+            refreshUserRef.current().then((freshUser) => {
+              if (
+                typeof window !== "undefined" &&
+                freshUser?.role === "SCHOLAR" &&
+                window.location.pathname.startsWith("/Applicants")
+              ) {
+                const status = freshUser.scholar_profile?.academic_baseline_status;
+                const needsOnboarding =
+                  !status ||
+                  ["PENDING_SCHOOL_SELECTION", "PENDING_PROSPECTUS", "PENDING_HISTORICAL_CCG"].includes(status);
+                const target = needsOnboarding ? "/scholar-onboarding" : "/scholardashboard";
                 setTimeout(() => {
-                  window.location.href = "/scholardashboard";
+                  if (window.location.pathname.startsWith("/Applicants")) {
+                    window.location.href = target;
+                  }
                 }, 1200);
               }
             });

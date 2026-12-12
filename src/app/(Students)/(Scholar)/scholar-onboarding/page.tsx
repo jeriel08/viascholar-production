@@ -38,10 +38,12 @@ export default function ScholarOnboardingPage() {
       const res = await getMyBaseline();
       setData(res);
       if (res.academic_baseline_status === "BASELINE_FROZEN") {
+        await refreshUser();
         router.replace("/scholardashboard");
         return res;
       }
       if (res.academic_baseline_status === "PENDING_SHIFT_PROSPECTUS") {
+        await refreshUser();
         router.replace("/scholarProspectus");
         return res;
       }
@@ -53,7 +55,7 @@ export default function ScholarOnboardingPage() {
       console.error("Failed to refresh baseline data:", err);
       return null;
     }
-  }, [router]);
+  }, [refreshUser, router]);
 
   // One-time initial mount resolution of current starting step
   const initializeBaseline = useCallback(async () => {
@@ -63,10 +65,12 @@ export default function ScholarOnboardingPage() {
       setData(res);
 
       if (res.academic_baseline_status === "BASELINE_FROZEN") {
+        await refreshUser();
         router.replace("/scholardashboard");
         return;
       }
       if (res.academic_baseline_status === "PENDING_SHIFT_PROSPECTUS") {
+        await refreshUser();
         router.replace("/scholarProspectus");
         return;
       }
@@ -86,7 +90,7 @@ export default function ScholarOnboardingPage() {
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [refreshUser, router]);
 
   useEffect(() => {
     initializeBaseline();
@@ -99,19 +103,21 @@ export default function ScholarOnboardingPage() {
     const handleRefresh = () => {
       refreshBaselineData();
     };
+    const handleFrozen = async () => {
+      await refreshUser();
+      router.replace("/scholardashboard");
+    };
 
     socket.on("baseline:prospectus_processed", handleRefresh);
-    socket.on("baseline:frozen", () => {
-      router.push("/scholardashboard");
-    });
+    socket.on("baseline:frozen", handleFrozen);
     socket.on("baseline:submitted_for_review", handleRefresh);
 
     return () => {
       socket.off("baseline:prospectus_processed", handleRefresh);
-      socket.off("baseline:frozen", handleRefresh);
+      socket.off("baseline:frozen", handleFrozen);
       socket.off("baseline:submitted_for_review", handleRefresh);
     };
-  }, [socket, refreshBaselineData, router]);
+  }, [socket, refreshBaselineData, refreshUser, router]);
 
   // Max accessible step computation
   const hasHigherEdSchool = isHigherEducationSchool(data?.school_grading_system);

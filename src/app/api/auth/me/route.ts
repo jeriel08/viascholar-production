@@ -17,6 +17,7 @@ export async function GET(_request: NextRequest) {
   try {
     res = await fetch(`${backendUrl}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
     });
   } catch (err) {
     console.error(`[Auth Me Proxy Error] Failed to reach backend at "${backendUrl}/auth/me":`, err);
@@ -25,6 +26,7 @@ export async function GET(_request: NextRequest) {
 
   const resHeaders = new Headers();
   applyBackendTimingHeaders(resHeaders, res, proxyStart);
+  resHeaders.set("Cache-Control", "no-store");
 
   let data: unknown = null;
   const contentType = res.headers.get("content-type") ?? "";
