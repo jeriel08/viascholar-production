@@ -153,17 +153,17 @@ export function DayTimeline({
     const trimmed = actionNote.trim() || undefined;
     try {
       if (mode === "complete") {
-        await completeInterview(meeting.applicationId, { notes: trimmed });
+        await completeInterview(meeting.applicationId, { notes: trimmed, meeting_id: meeting.id });
         setActionDialog(null);
         setActionNote("");
         onOutcomeChanged?.();
       } else if (mode === "no_show") {
-        await markInterviewNoShow(meeting.applicationId, { reason: trimmed });
+        await markInterviewNoShow(meeting.applicationId, { reason: trimmed, meeting_id: meeting.id });
         setActionDialog(null);
         setActionNote("");
         onOutcomeChanged?.();
       } else {
-        await cancelInterview(meeting.applicationId, { reason: trimmed });
+        await cancelInterview(meeting.applicationId, { reason: trimmed, meeting_id: meeting.id });
         setActionDialog(null);
         setActionNote("");
         onCancelled?.();

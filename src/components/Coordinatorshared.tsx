@@ -599,6 +599,18 @@ export function ToggleIcon({ on }: { on: boolean }) {
 
 export type Stage = "Submitted" | "Under review" | "Interview" | "Endorsed" | "Accepted" | "Rejected";
 
+export interface ApplicantMeetingItem {
+  id: number;
+  title: string | null;
+  status: string | null;
+  scheduledAt: string | null;
+  durationMinutes: number | null;
+  meetingLink?: string | null;
+  notes: string | null;
+  conductedBy: string | null;
+  conductedByRole: string | null;
+}
+
 export interface Applicant {
   id: number;
   name: string;
@@ -622,6 +634,7 @@ export interface Applicant {
   meetingStatus?: string | null;
   meetingDurationMinutes?: number | null;
   meetingNotes?: string | null;
+  meetings?: ApplicantMeetingItem[];
   // Scholar profile id — needed to provide a contract after approval.
   profileId?: number | null;
   applied: string;

@@ -1,5 +1,5 @@
 import { resolveInterviewStatusMeta } from "@/app/(Grantor)/grantMeeting/components/meeting-types";
-import type { Applicant, Stage } from "@/components/Coordinatorshared";
+import type { Applicant, ApplicantMeetingItem, Stage } from "@/components/Coordinatorshared";
 import type { ApplicationStatus, ApplicationWithProfile } from "@/lib/api/applications";
 import type { Contract } from "@/lib/api/contracts";
 
@@ -162,28 +162,98 @@ export function acceptWarning(
   return null;
 }
 
-export function getApplicantScheduleAction(applicant: Applicant | null): {
+export type ScheduleButtonLabel =
+  | "Schedule meeting"
+  | "Reschedule meeting"
+  | "Schedule Grantor Interview"
+  | "Reschedule Grantor Interview"
+  | "Schedule New Interview";
+
+export function getActiveApplicantMeetings(applicant: Applicant): ApplicantMeetingItem[] {
+  if (applicant.meetings && applicant.meetings.length > 0) {
+    return applicant.meetings.filter((m) => (m.status ?? "").toUpperCase() !== "CANCELLED");
+  }
+  if (applicant.hasInterview && applicant.interviewAt) {
+    return [
+      {
+        id: 0,
+        title: "Scholarship Interview",
+        status: applicant.meetingStatus ?? "SCHEDULED",
+        scheduledAt: applicant.interviewAt,
+        durationMinutes: applicant.meetingDurationMinutes ?? 45,
+        notes: applicant.meetingNotes ?? null,
+        conductedBy: null,
+        conductedByRole: null,
+      },
+    ];
+  }
+  return [];
+}
+
+export function getApplicantScheduleAction(
+  applicant: Applicant | null,
+  viewerRole: "COORDINATOR" | "GRANTOR" = "COORDINATOR",
+): {
   allowed: boolean;
-  label: "Schedule meeting" | "Reschedule meeting" | "Schedule New Interview";
+  label: ScheduleButtonLabel;
+  mode: "schedule" | "reschedule";
+  targetMeetingId?: number;
 } {
   if (!applicant) {
-    return { allowed: false, label: "Schedule meeting" };
+    return { allowed: false, label: "Schedule meeting", mode: "schedule" };
   }
-  if (!applicant.hasInterview) {
-    return { allowed: true, label: "Schedule meeting" };
+
+  const allMeetings = getActiveApplicantMeetings(applicant);
+  if (viewerRole === "GRANTOR") {
+    const grantorMeetings = allMeetings.filter((m) => {
+      const role = (m.conductedByRole ?? "").toUpperCase();
+      return role === "GRANTOR" || role === "ADMIN";
+    });
+    const latest = grantorMeetings[0];
+    if (!latest) {
+      return { allowed: true, label: "Schedule Grantor Interview", mode: "schedule" };
+    }
+    const meta = resolveInterviewStatusMeta({
+      interviewAt: latest.scheduledAt,
+      durationMinutes: latest.durationMinutes,
+      rawStatus: latest.status,
+    });
+    if (meta.label === "Completed" || meta.label === "Session ended") {
+      return { allowed: false, label: "Reschedule Grantor Interview", mode: "reschedule" };
+    }
+    if (meta.label === "No-Show") {
+      return { allowed: true, label: "Schedule New Interview", mode: "schedule" };
+    }
+    return {
+      allowed: true,
+      label: "Reschedule Grantor Interview",
+      mode: "reschedule",
+      targetMeetingId: latest.id > 0 ? latest.id : undefined,
+    };
+  }
+
+  const coordinatorMeetings = allMeetings.filter((m) => (m.conductedByRole ?? "").toUpperCase() !== "GRANTOR");
+  const latest = coordinatorMeetings[0];
+  if (!latest) {
+    return { allowed: true, label: "Schedule meeting", mode: "schedule" };
   }
   const meta = resolveInterviewStatusMeta({
-    interviewAt: applicant.interviewAt,
-    durationMinutes: applicant.meetingDurationMinutes,
-    rawStatus: applicant.meetingStatus,
+    interviewAt: latest.scheduledAt,
+    durationMinutes: latest.durationMinutes,
+    rawStatus: latest.status,
   });
   if (meta.label === "Completed" || meta.label === "Session ended") {
-    return { allowed: false, label: "Reschedule meeting" };
+    return { allowed: false, label: "Reschedule meeting", mode: "reschedule" };
   }
   if (meta.label === "No-Show") {
-    return { allowed: true, label: "Schedule New Interview" };
+    return { allowed: true, label: "Schedule New Interview", mode: "schedule" };
   }
-  return { allowed: true, label: "Reschedule meeting" };
+  return {
+    allowed: true,
+    label: "Reschedule meeting",
+    mode: "reschedule",
+    targetMeetingId: latest.id > 0 ? latest.id : undefined,
+  };
 }
 
 export function getInitials(firstName?: string, lastName?: string): string {
@@ -201,6 +271,23 @@ export function mapApplicationToApplicant(
   const validContract =
     contract && typeof contract === "object" && "contract_number" in contract ? (contract as Contract) : null;
   const firstContract = validContract ?? p?.contracts?.[0];
+  const rawMeetings =
+    row.meetings && row.meetings.length > 0 ? row.meetings : row.meeting ? [row.meeting] : [];
+  const mappedMeetings: ApplicantMeetingItem[] = rawMeetings.map((m) => {
+    const empName = `${m.employee?.first_name ?? ""} ${m.employee?.last_name ?? ""}`.trim();
+    return {
+      id: m.meeting_id,
+      title: m.title ?? null,
+      status: m.status ?? null,
+      scheduledAt: m.scheduled_at ?? null,
+      durationMinutes: m.duration_minutes ?? 45,
+      meetingLink: m.meeting_link ?? null,
+      notes: m.notes ?? null,
+      conductedBy: empName || null,
+      conductedByRole: m.employee?.user?.role ?? null,
+    };
+  });
+
   return {
     id: row.application_id,
     name,
@@ -210,11 +297,12 @@ export function mapApplicationToApplicant(
     track: p?.scholarship_track?.trim() || "—",
     gwa: row.general_average !== null ? Number(row.general_average) : null,
     gwaSource: row.general_average_source,
-    hasInterview: row.interview_at != null,
-    interviewAt: row.interview_at ?? null,
-    meetingStatus: row.meeting?.status ?? null,
-    meetingDurationMinutes: row.meeting?.duration_minutes ?? 45,
-    meetingNotes: row.meeting?.notes ?? null,
+    hasInterview: row.interview_at != null || mappedMeetings.length > 0,
+    interviewAt: row.interview_at ?? mappedMeetings[0]?.scheduledAt ?? null,
+    meetingStatus: row.meeting?.status ?? mappedMeetings[0]?.status ?? null,
+    meetingDurationMinutes: row.meeting?.duration_minutes ?? mappedMeetings[0]?.durationMinutes ?? 45,
+    meetingNotes: row.meeting?.notes ?? mappedMeetings[0]?.notes ?? null,
+    meetings: mappedMeetings,
     profileId: p?.profile_id ?? null,
     applied: formatAppliedDate(row.submitted_at),
     stage: resolveDisplayStage(row.status, row.stage),

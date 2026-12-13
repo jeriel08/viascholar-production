@@ -4,6 +4,22 @@ const B = "/api/proxy/applications";
 
 export type ApplicationStatus = "PENDING" | "UNDER_REVIEW" | "APPROVED" | "REJECTED";
 
+export interface ApplicationMeetingSummary {
+  meeting_id: number;
+  title?: string | null;
+  status: string | null;
+  scheduled_at?: string | null;
+  duration_minutes?: number | null;
+  meeting_link?: string | null;
+  notes?: string | null;
+  employee?: {
+    employee_id?: number;
+    first_name?: string | null;
+    last_name?: string | null;
+    user?: { role?: string | null } | null;
+  } | null;
+}
+
 // Mirrors the backend Application row (GET /applications/me returns one).
 export interface Application {
   application_id: number;
@@ -19,13 +35,8 @@ export interface Application {
   provider_notes?: string | null;
   rejection_reason?: string | null;
   archived_at?: string | null;
-  meeting?: {
-    meeting_id: number;
-    status: string | null;
-    scheduled_at?: string | null;
-    duration_minutes?: number | null;
-    notes?: string | null;
-  } | null;
+  meeting?: ApplicationMeetingSummary | null;
+  meetings?: ApplicationMeetingSummary[];
   scholar_profile?: Partial<ScholarProfileSummary> | null;
 }
 
@@ -129,6 +140,7 @@ export function rescheduleInterview(
     duration_minutes?: number;
     reschedule_notes?: string;
     manual_meeting_link?: string;
+    meeting_id?: number;
   },
 ) {
   return apiPatch<Application>(`${B}/${id}/reschedule-interview`, data);

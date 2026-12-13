@@ -78,10 +78,12 @@ export default function GrantorMeetingPage() {
         open={scheduleOpen}
         onOpenChange={setScheduleOpen}
         mode="schedule"
+        allowEndorsed
         onSuccess={() => void m.refresh()}
       />
       <ScheduleMeetingDialog
         applicationId={rescheduleTarget?.applicationId ?? null}
+        meetingId={rescheduleTarget?.id ?? null}
         applicantName={rescheduleTarget?.applicantName}
         open={rescheduleTarget !== null}
         onOpenChange={(open) => {

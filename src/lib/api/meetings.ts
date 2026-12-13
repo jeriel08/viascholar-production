@@ -73,14 +73,14 @@ export function getMeeting(id: number) {
   return apiGet<StaffMeeting>(`${B}/${id}`);
 }
 
-export function cancelInterview(id: number, data?: { reason?: string }) {
+export function cancelInterview(id: number, data?: { reason?: string; meeting_id?: number }) {
   return apiPost<import("./applications").Application>(`${AB}/${id}/cancel-interview`, data ?? {});
 }
 
-export function completeInterview(id: number, data?: { notes?: string }) {
+export function completeInterview(id: number, data?: { notes?: string; meeting_id?: number }) {
   return apiPost<import("./applications").Application>(`${AB}/${id}/complete-interview`, data ?? {});
 }
 
-export function markInterviewNoShow(id: number, data?: { reason?: string; notes?: string }) {
+export function markInterviewNoShow(id: number, data?: { reason?: string; notes?: string; meeting_id?: number }) {
   return apiPost<import("./applications").Application>(`${AB}/${id}/no-show-interview`, data ?? {});
 }

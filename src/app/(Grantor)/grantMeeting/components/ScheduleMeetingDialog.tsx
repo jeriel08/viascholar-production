@@ -28,10 +28,12 @@ import { DURATION_OPTIONS } from "./meeting-types";
 
 interface ScheduleMeetingDialogProps {
   applicationId: number | null;
+  meetingId?: number | null;
   applicantName?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: "schedule" | "reschedule";
+  allowEndorsed?: boolean;
   onSuccess: () => void;
 }
 
@@ -43,10 +45,12 @@ function applicantLabel(a: ApplicationWithProfile): string {
 
 export function ScheduleMeetingDialog({
   applicationId,
+  meetingId,
   applicantName,
   open,
   onOpenChange,
   mode,
+  allowEndorsed = false,
   onSuccess,
 }: ScheduleMeetingDialogProps) {
   const [applicants, setApplicants] = useState<ApplicationWithProfile[]>([]);
@@ -84,7 +88,14 @@ export function ScheduleMeetingDialog({
     listApplications()
       .then((all) => {
         if (!alive) return;
-        setApplicants(all.filter((a) => a.stage === "Interview"));
+        setApplicants(
+          all.filter((a) => {
+            const stage = a.stage.trim().toLowerCase();
+            if (stage.includes("interview")) return true;
+            if (allowEndorsed && (stage.includes("endorsed") || stage === "endorsed")) return true;
+            return false;
+          }),
+        );
       })
       .catch((err: unknown) => {
         if (!alive) return;
@@ -96,7 +107,7 @@ export function ScheduleMeetingDialog({
     return () => {
       alive = false;
     };
-  }, [open]);
+  }, [open, allowEndorsed]);
 
   useEffect(() => {
     if (!open || mode !== "reschedule" || applicationId == null) {
@@ -108,7 +119,10 @@ export function ScheduleMeetingDialog({
     listMeetings({ applicationId })
       .then((res) => {
         if (!alive) return;
-        const first = res.data.find((m) => (m.status ?? "").toUpperCase() !== "CANCELLED") ?? res.data[0];
+        const first =
+          (meetingId != null ? res.data.find((m) => m.meeting_id === meetingId) : undefined) ??
+          res.data.find((m) => (m.status ?? "").toUpperCase() !== "CANCELLED") ??
+          res.data[0];
         const raw = first?.scheduled_at ?? first?.meeting_date ?? null;
         setCurrentLabel(raw ? formatDateTime(parseFlexibleDate(raw)) : null);
       })
@@ -121,7 +135,7 @@ export function ScheduleMeetingDialog({
     return () => {
       alive = false;
     };
-  }, [open, mode, applicationId]);
+  }, [open, mode, applicationId, meetingId]);
 
   const effectiveId = applicationId ?? pickedId;
   const lockedLabel = applicationId != null ? (applicantName ?? `Application #${applicationId}`) : null;
@@ -162,6 +176,7 @@ export function ScheduleMeetingDialog({
           new_interview_at: iso,
           duration_minutes: Number(duration),
           reschedule_notes: notes.trim() || undefined,
+          meeting_id: meetingId ?? undefined,
         });
       }
       onOpenChange(false);

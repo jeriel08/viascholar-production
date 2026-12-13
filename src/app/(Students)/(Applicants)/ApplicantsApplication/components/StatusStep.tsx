@@ -278,103 +278,136 @@ export function StatusStep({
       </Card>
 
       {/* INTERVIEW SCHEDULED DETAILS */}
-      {application.interview_at && (() => {
-        const interviewMeta = resolveInterviewStatusMeta({
-          interviewAt: application.interview_at,
-          durationMinutes: application.meeting?.duration_minutes,
-          rawStatus: application.meeting?.status,
-          rawStage: application.stage,
-          now,
-        });
-        const isInterviewCompleted = interviewMeta.label === "Completed";
-        const isInterviewNoShow = interviewMeta.label === "No-Show";
-        const isInterviewCancelled = interviewMeta.label === "Cancelled";
-        const isPastGraceWindow = interviewMeta.label === "Session ended";
-        const isInterviewLive = interviewMeta.label === "Live now";
-        const canJoinRoom =
-          Boolean(application.interview_meeting_link) &&
-          !isInterviewCompleted &&
-          !isInterviewNoShow &&
-          !isInterviewCancelled &&
-          !isPastGraceWindow;
+      {(() => {
+        const rawMeetings =
+          application.meetings && application.meetings.length > 0
+            ? application.meetings.filter((m) => (m.status ?? "").toUpperCase() !== "CANCELLED")
+            : application.interview_at
+              ? [
+                  {
+                    meeting_id: application.meeting?.meeting_id ?? 0,
+                    title: application.meeting?.title ?? "Scholarship Interview",
+                    status: application.meeting?.status ?? "SCHEDULED",
+                    scheduled_at: application.interview_at,
+                    duration_minutes: application.meeting?.duration_minutes ?? 45,
+                    meeting_link: application.interview_meeting_link ?? application.meeting?.meeting_link ?? null,
+                    notes: application.meeting?.notes ?? null,
+                    employee: application.meeting?.employee ?? null,
+                  },
+                ]
+              : [];
 
-        return (
-          <Card className="rounded-[18px]! border-border bg-white shadow-xs">
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-white shadow-xs ${
-                      isInterviewNoShow || isInterviewCancelled
-                        ? "bg-destructive"
-                        : isInterviewCompleted || isInterviewLive
-                          ? "bg-emerald-600"
-                          : "bg-navy"
-                    }`}
-                  >
-                    <CalendarClock className="size-5" />
-                  </span>
-                  <div>
-                    <CardTitle className="text-lg! text-navy">
-                      {isInterviewCompleted
-                        ? "Interview completed"
-                        : isInterviewNoShow
-                          ? "Interview missed (No-Show)"
-                          : isInterviewCancelled
-                            ? "Interview cancelled"
-                            : isInterviewLive
-                              ? "Interview in progress"
-                              : isPastGraceWindow
-                                ? "Interview session ended"
-                                : interviewMeta.label === "Rescheduled"
-                                  ? "Interview rescheduled"
-                                  : "Interview scheduled"}
-                    </CardTitle>
-                    <CardDescription className="text-sm!">
-                      {formatInterviewDateRange(application.interview_at, application.meeting?.duration_minutes)}
-                    </CardDescription>
+        if (rawMeetings.length === 0) return null;
+
+        return rawMeetings.map((mt, idx) => {
+          const scheduledAt = mt.scheduled_at || application.interview_at;
+          if (!scheduledAt) return null;
+          const meetingLink = mt.meeting_link ?? (idx === 0 ? application.interview_meeting_link : null);
+          const roleStr = (mt.employee?.user?.role ?? "").toUpperCase();
+          const rolePrefix =
+            roleStr === "GRANTOR" || roleStr === "ADMIN"
+              ? "Grantor "
+              : roleStr === "COORDINATOR"
+                ? "Coordinator "
+                : "";
+
+          const interviewMeta = resolveInterviewStatusMeta({
+            interviewAt: scheduledAt,
+            durationMinutes: mt.duration_minutes ?? 45,
+            rawStatus: mt.status,
+            rawStage: application.stage,
+            now,
+          });
+          const isInterviewCompleted = interviewMeta.label === "Completed";
+          const isInterviewNoShow = interviewMeta.label === "No-Show";
+          const isInterviewCancelled = interviewMeta.label === "Cancelled";
+          const isPastGraceWindow = interviewMeta.label === "Session ended";
+          const isInterviewLive = interviewMeta.label === "Live now";
+          const canJoinRoom =
+            Boolean(meetingLink) &&
+            !isInterviewCompleted &&
+            !isInterviewNoShow &&
+            !isInterviewCancelled &&
+            !isPastGraceWindow;
+
+          return (
+            <Card key={mt.meeting_id || idx} className="rounded-[18px]! border-border bg-white shadow-xs">
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-white shadow-xs ${
+                        isInterviewNoShow || isInterviewCancelled
+                          ? "bg-destructive"
+                          : isInterviewCompleted || isInterviewLive
+                            ? "bg-emerald-600"
+                            : "bg-navy"
+                      }`}
+                    >
+                      <CalendarClock className="size-5" />
+                    </span>
+                    <div>
+                      <CardTitle className="text-lg! text-navy">
+                        {isInterviewCompleted
+                          ? `${rolePrefix}Interview completed`
+                          : isInterviewNoShow
+                            ? `${rolePrefix}Interview missed (No-Show)`
+                            : isInterviewCancelled
+                              ? `${rolePrefix}Interview cancelled`
+                              : isInterviewLive
+                                ? `${rolePrefix}Interview in progress`
+                                : isPastGraceWindow
+                                  ? `${rolePrefix}Interview session ended`
+                                  : interviewMeta.label === "Rescheduled"
+                                    ? `${rolePrefix}Interview rescheduled`
+                                    : `${rolePrefix}Interview scheduled`}
+                      </CardTitle>
+                      <CardDescription className="text-sm!">
+                        {formatInterviewDateRange(scheduledAt, mt.duration_minutes)}
+                      </CardDescription>
+                    </div>
                   </div>
+                  <Badge variant="secondary" className={`h-6 px-2.5 text-xs! ${interviewMeta.badgeClass}`}>
+                    {interviewMeta.label}
+                  </Badge>
                 </div>
-                <Badge variant="secondary" className={`h-6 px-2.5 text-xs! ${interviewMeta.badgeClass}`}>
-                  {interviewMeta.label}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {application.provider_notes && (
-                <p className="text-sm leading-relaxed text-foreground">{application.provider_notes}</p>
-              )}
-              {canJoinRoom && application.interview_meeting_link ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-10 self-start text-sm!"
-                  onClick={() => window.open(application.interview_meeting_link ?? "", "_blank", "noopener")}
-                >
-                  <ExternalLink className="size-4" />
-                  Open meeting link
-                </Button>
-              ) : isInterviewNoShow ? (
-                <p className="rounded-lg border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive">
-                  {application.meeting?.notes ||
-                    application.reschedule_reason ||
-                    "Your scheduled interview was marked as a no-show and the meeting room link has been closed."}
-                </p>
-              ) : isInterviewCompleted ? (
-                <p className="rounded-lg border border-emerald-500/20 bg-emerald-50/50 px-3.5 py-2.5 text-xs text-emerald-800">
-                  Your interview session has been completed. Please check your application status above for the next evaluation update.
-                </p>
-              ) : !isInterviewCancelled && isPastGraceWindow ? (
-                <p className="rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
-                  This interview session has ended and the meeting room link is closed. Awaiting coordinator confirmation.
-                </p>
-              ) : null}
-              {!isInterviewNoShow && application.reschedule_reason && (
-                <p className="text-xs text-muted-foreground">Reschedule note: {application.reschedule_reason}</p>
-              )}
-            </CardContent>
-          </Card>
-        );
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {idx === 0 && application.provider_notes && (
+                  <p className="text-sm leading-relaxed text-foreground">{application.provider_notes}</p>
+                )}
+                {canJoinRoom && meetingLink ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 self-start text-sm!"
+                    onClick={() => window.open(meetingLink, "_blank", "noopener")}
+                  >
+                    <ExternalLink className="size-4" />
+                    Open meeting link
+                  </Button>
+                ) : isInterviewNoShow ? (
+                  <p className="rounded-lg border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive">
+                    {mt.notes ||
+                      application.reschedule_reason ||
+                      "Your scheduled interview was marked as a no-show and the meeting room link has been closed."}
+                  </p>
+                ) : isInterviewCompleted ? (
+                  <p className="rounded-lg border border-emerald-500/20 bg-emerald-50/50 px-3.5 py-2.5 text-xs text-emerald-800">
+                    Your interview session has been completed. Please check your application status above for the next evaluation update.
+                  </p>
+                ) : !isInterviewCancelled && isPastGraceWindow ? (
+                  <p className="rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+                    This interview session has ended and the meeting room link is closed. Awaiting coordinator confirmation.
+                  </p>
+                ) : null}
+                {idx === 0 && !isInterviewNoShow && application.reschedule_reason && (
+                  <p className="text-xs text-muted-foreground">Reschedule note: {application.reschedule_reason}</p>
+                )}
+              </CardContent>
+            </Card>
+          );
+        });
       })()}
 
       {/* 4. DOCUMENTS VERIFICATION STATUS (Only show if documents exist) */}

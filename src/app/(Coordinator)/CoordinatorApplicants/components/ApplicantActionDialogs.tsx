@@ -30,6 +30,8 @@ export interface ApplicantActionDialogsProps {
   setAcceptWarningText: (text: string | null) => void;
   scheduling: boolean;
   setScheduling: (open: boolean) => void;
+  scheduleMode?: "schedule" | "reschedule";
+  targetMeetingId?: number;
   onMoveStage: (
     id: number,
     stage: Stage,
@@ -52,6 +54,8 @@ export function ApplicantActionDialogs({
   setAcceptWarningText,
   scheduling,
   setScheduling,
+  scheduleMode,
+  targetMeetingId,
   onMoveStage,
   handleScheduleSuccess,
 }: ApplicantActionDialogsProps) {
@@ -178,10 +182,11 @@ export function ApplicantActionDialogs({
 
       <ScheduleMeetingDialog
         applicationId={applicant?.id ?? null}
+        meetingId={targetMeetingId ?? null}
         applicantName={applicant?.name}
         open={scheduling}
         onOpenChange={setScheduling}
-        mode={applicant?.hasInterview ? "reschedule" : "schedule"}
+        mode={scheduleMode ?? (applicant?.hasInterview ? "reschedule" : "schedule")}
         onSuccess={handleScheduleSuccess}
       />
     </>

@@ -153,6 +153,7 @@ export default function CoordinatorMeetingPage() {
       />
       <ScheduleMeetingDialog
         applicationId={rescheduleTarget?.applicationId ?? null}
+        meetingId={rescheduleTarget?.id ?? null}
         applicantName={rescheduleTarget?.applicantName}
         open={rescheduleTarget !== null}
         onOpenChange={(open) => {

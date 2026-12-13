@@ -391,6 +391,8 @@ export function ApplicantDialog({
         setAcceptWarningText={setAcceptWarningText}
         scheduling={scheduling}
         setScheduling={setScheduling}
+        scheduleMode={scheduleAction.mode}
+        targetMeetingId={scheduleAction.targetMeetingId}
         onMoveStage={onMoveStage}
         handleScheduleSuccess={handleScheduleSuccess}
       />
