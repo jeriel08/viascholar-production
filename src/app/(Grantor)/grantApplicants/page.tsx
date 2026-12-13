@@ -79,6 +79,11 @@ export default function GrantApplicantsPage() {
   useSocketEvent("application:stage_updated", () => fetchApplicants());
   useSocketEvent("contract:created", () => fetchApplicants());
   useSocketEvent("contract:signed", () => fetchApplicants());
+  useSocketEvent("interview:scheduled", () => fetchApplicants());
+  useSocketEvent("interview:rescheduled", () => fetchApplicants());
+  useSocketEvent("interview:cancelled", () => fetchApplicants());
+  useSocketEvent("interview:completed", () => fetchApplicants());
+  useSocketEvent("interview:no_show", () => fetchApplicants());
 
   const filtered = useMemo(() => {
     return (

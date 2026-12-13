@@ -3,7 +3,7 @@ import { apiGet, apiPost } from "../api";
 const B = "/api/proxy/meetings";
 const AB = "/api/proxy/applications";
 
-export type MeetingStatus = "SCHEDULED" | "RESCHEDULED" | "CANCELLED";
+export type MeetingStatus = "SCHEDULED" | "RESCHEDULED" | "COMPLETED" | "NO_SHOW" | "CANCELLED";
 
 export interface StaffMeeting {
   meeting_id: number;
@@ -75,4 +75,12 @@ export function getMeeting(id: number) {
 
 export function cancelInterview(id: number, data?: { reason?: string }) {
   return apiPost<import("./applications").Application>(`${AB}/${id}/cancel-interview`, data ?? {});
+}
+
+export function completeInterview(id: number, data?: { notes?: string }) {
+  return apiPost<import("./applications").Application>(`${AB}/${id}/complete-interview`, data ?? {});
+}
+
+export function markInterviewNoShow(id: number, data?: { reason?: string; notes?: string }) {
+  return apiPost<import("./applications").Application>(`${AB}/${id}/no-show-interview`, data ?? {});
 }

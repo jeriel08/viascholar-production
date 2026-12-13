@@ -75,6 +75,60 @@ export function formatDateTime(d: Date): string {
   return `${formatDate(d)} · ${formatTime(d)}`;
 }
 
+export function formatTimeRange(start: Date, durationMinutes = 45): string {
+  const safeDuration = Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : 45;
+  const end = new Date(start.getTime() + safeDuration * 60_000);
+  const startStr = start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const endStr = end.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return `${startStr} – ${endStr}`;
+}
+
+export function getLocalTimeZoneId(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Manila";
+  } catch {
+    return "Asia/Manila";
+  }
+}
+
+export function getTimeZoneShortLabel(timeZone?: string, d = new Date()): string {
+  const resolvedZone = timeZone || getLocalTimeZoneId();
+  if (resolvedZone === "Asia/Manila") {
+    return "PHT (UTC+8)";
+  }
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: resolvedZone,
+      timeZoneName: "short",
+    }).formatToParts(d);
+    return parts.find((p) => p.type === "timeZoneName")?.value || resolvedZone;
+  } catch {
+    return resolvedZone;
+  }
+}
+
+export function formatDateTimeRangeInZone(start: Date, durationMinutes = 45, timeZone = "Asia/Manila"): string {
+  const safeDuration = Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : 45;
+  const end = new Date(start.getTime() + safeDuration * 60_000);
+  const dateStr = start.toLocaleDateString("en-US", {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const startStr = start.toLocaleTimeString("en-US", {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const endStr = end.toLocaleTimeString("en-US", {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `${dateStr} · ${startStr} – ${endStr}`;
+}
+
 export function getInitials(name: string): string {
   const words = name.split(" ").filter(Boolean);
   const letters = words

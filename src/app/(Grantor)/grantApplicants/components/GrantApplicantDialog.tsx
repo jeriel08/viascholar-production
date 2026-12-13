@@ -18,6 +18,8 @@ import { ApplicantEligibilityBanner } from "@/app/(Coordinator)/CoordinatorAppli
 import {
   acceptWarning,
   formatGwa,
+  formatInterviewDateRange,
+  getApplicantScheduleAction,
   getStageVariant,
   gwaSourceTitle,
 } from "@/app/(Coordinator)/CoordinatorApplicants/components/applicant-helpers";
@@ -26,6 +28,7 @@ import {
   findPrimaryVerifyDocument,
   hasVerifiedApplicantDoc,
 } from "@/app/(Coordinator)/CoordinatorApplicants/components/document-helpers";
+import { resolveInterviewStatusMeta } from "@/app/(Grantor)/grantMeeting/components/meeting-types";
 import { ScheduleMeetingDialog } from "@/app/(Grantor)/grantMeeting/components/ScheduleMeetingDialog";
 import type { Applicant, Stage } from "@/components/Coordinatorshared";
 import { Badge } from "@/components/ui/badge";
@@ -161,7 +164,8 @@ export function GrantApplicantDialog({
     applicant?.stage === "Endorsed" ||
     applicant?.stage === "Interview" ||
     (Boolean(isPreInterviewStage) && !isDocsLoading && hasVerifiedDocs);
-  const canSchedule = Boolean(applicant) && canProceedPostVerify;
+  const scheduleAction = getApplicantScheduleAction(applicant);
+  const canSchedule = Boolean(applicant) && canProceedPostVerify && scheduleAction.allowed;
 
   return (
     <>
@@ -367,43 +371,61 @@ export function GrantApplicantDialog({
                       )}
 
                       {/* Endorsed / Interview Stage Status Info */}
-                      {(applicant.stage === "Interview" || applicant.stage === "Endorsed") && (
-                        <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs text-foreground">
-                          <div className="flex items-center gap-2.5">
-                            <CalendarClock className="size-4 shrink-0 text-primary" />
-                            <span>
-                              {applicant.hasInterview && applicant.interviewAt ? (
-                                <>
-                                  Interview scheduled on{" "}
-                                  <strong>
-                                    {new Date(applicant.interviewAt).toLocaleString(undefined, {
-                                      dateStyle: "medium",
-                                      timeStyle: "short",
-                                    })}
-                                  </strong>
-                                </>
-                              ) : applicant.stage === "Endorsed" ? (
-                                <>
-                                  Applicant is <strong>Endorsed by Coordinator</strong> (ready for Grantor interview &
-                                  review)
-                                </>
-                              ) : (
-                                <>
-                                  Applicant is in <strong>Interview Stage</strong> (no meeting scheduled yet)
-                                </>
-                              )}
-                            </span>
-                          </div>
-                          {applicant.hasInterview && (
-                            <Badge
-                              variant="outline"
-                              className="rounded-full border-primary/30 bg-card text-[0.65rem]! text-primary"
-                            >
-                              Scheduled
-                            </Badge>
-                          )}
-                        </div>
-                      )}
+                      {(applicant.stage === "Interview" || applicant.stage === "Endorsed" || applicant.hasInterview) &&
+                        (() => {
+                          const interviewMeta = applicant.hasInterview
+                            ? resolveInterviewStatusMeta({
+                                interviewAt: applicant.interviewAt,
+                                durationMinutes: applicant.meetingDurationMinutes,
+                                rawStatus: applicant.meetingStatus,
+                              })
+                            : null;
+                          return (
+                            <div className="flex flex-col gap-1.5 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs text-foreground">
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <CalendarClock className="size-4 shrink-0 text-primary" />
+                                  <span>
+                                    {applicant.hasInterview && applicant.interviewAt ? (
+                                      <>
+                                        Interview:{" "}
+                                        <strong>
+                                          {formatInterviewDateRange(
+                                            applicant.interviewAt,
+                                            applicant.meetingDurationMinutes,
+                                          )}
+                                        </strong>
+                                      </>
+                                    ) : applicant.stage === "Endorsed" ? (
+                                      <>
+                                        Applicant is <strong>Endorsed by Coordinator</strong> (ready for Grantor
+                                        interview & review)
+                                      </>
+                                    ) : (
+                                      <>
+                                        Applicant is in <strong>Interview Stage</strong> (no meeting scheduled yet)
+                                      </>
+                                    )}
+                                  </span>
+                                </div>
+                                {interviewMeta && (
+                                  <Badge
+                                    variant="secondary"
+                                    className={`shrink-0 rounded-full text-[0.65rem]! ${interviewMeta.badgeClass}`}
+                                  >
+                                    {interviewMeta.label}
+                                  </Badge>
+                                )}
+                              </div>
+                              {applicant.meetingNotes &&
+                                (interviewMeta?.label === "Completed" || interviewMeta?.label === "No-Show") && (
+                                  <p className="pl-6.5 text-[11px] text-muted-foreground italic">
+                                    {applicant.meetingNotes}
+                                  </p>
+                                )}
+                            </div>
+                          );
+                        })()}
                     </div>
                   </div>
 
@@ -478,7 +500,7 @@ export function GrantApplicantDialog({
                               onClick={() => setScheduling(true)}
                             >
                               <CalendarClock className="size-3.5" />
-                              {applicant.hasInterview ? "Reschedule meeting" : "Schedule meeting"}
+                              {scheduleAction.label}
                             </Button>
                           )}
 
@@ -528,7 +550,11 @@ export function GrantApplicantDialog({
                                     : undefined
                                 }
                                 onClick={() => {
-                                  const warning = acceptWarning(applicant.hasInterview, applicant.interviewAt);
+                                  const warning = acceptWarning(
+                                    applicant.hasInterview,
+                                    applicant.interviewAt,
+                                    applicant.meetingStatus,
+                                  );
                                   if (warning) {
                                     setAcceptWarningText(warning);
                                   } else {

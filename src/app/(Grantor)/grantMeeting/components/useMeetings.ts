@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { listMeetings, type StaffMeeting } from "@/lib/api/meetings";
 import { dateKey, parseDateKey, parseFlexibleDate, parseTimeToMinutes } from "./date-utils";
-import { formatScheduledBy, type UIMeeting } from "./meeting-types";
+import { INTERVIEW_GRACE_MINUTES, formatScheduledBy, type UIMeeting } from "./meeting-types";
 
 function toUIMeeting(m: StaffMeeting): UIMeeting | null {
   let scheduled: Date | null = null;
@@ -112,9 +112,15 @@ export function useMeetings() {
   );
 
   const upcomingMeetings = useMemo(() => {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    return filteredMeetings.filter((m) => m.scheduledAt.getTime() >= startOfToday.getTime()).slice(0, 5);
+    const nowMs = Date.now();
+    return filteredMeetings
+      .filter((m) => {
+        const raw = (m.rawStatus ?? "").toUpperCase();
+        if (raw === "COMPLETED" || raw === "NO_SHOW" || raw === "CANCELLED") return false;
+        const cutoffMs = m.scheduledAt.getTime() + (m.durationMinutes + INTERVIEW_GRACE_MINUTES) * 60_000;
+        return cutoffMs >= nowMs;
+      })
+      .slice(0, 5);
   }, [filteredMeetings]);
 
   const jumpToToday = useCallback(() => {

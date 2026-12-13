@@ -23,7 +23,7 @@ import { ApplicantDesktopDetails } from "./ApplicantDesktopDetails";
 import { ApplicantDocumentsList } from "./ApplicantDocumentsList";
 import { ApplicantEligibilityBanner } from "./ApplicantEligibilityBanner";
 import { ApplicantMobileDrawer } from "./ApplicantMobileDrawer";
-import { acceptWarning, getStageVariant } from "./applicant-helpers";
+import { acceptWarning, getApplicantScheduleAction, getStageVariant } from "./applicant-helpers";
 import { DocumentVerifyDialog } from "./DocumentVerifyDialog";
 import { findPrimaryVerifyDocument, hasVerifiedApplicantDoc } from "./document-helpers";
 
@@ -117,7 +117,8 @@ export function ApplicantDialog({
     (applicant?.stage as string) === "Approved" ||
     (applicant?.stage as string) === "Scholar" ||
     (applicant?.stage as string) === "Rejected";
-  const canSchedule = Boolean(applicant) && !isPastInterview && canProceedPostVerify;
+  const scheduleAction = getApplicantScheduleAction(applicant);
+  const canSchedule = Boolean(applicant) && !isPastInterview && canProceedPostVerify && scheduleAction.allowed;
   const isMobile = useIsMobile();
 
   return (
@@ -243,7 +244,7 @@ export function ApplicantDialog({
                           onClick={() => setScheduling(true)}
                         >
                           <CalendarClock className="size-4" />
-                          {applicant.hasInterview ? "Reschedule meeting" : "Schedule meeting"}
+                          {scheduleAction.label}
                         </Button>
                       )}
 
@@ -303,7 +304,11 @@ export function ApplicantDialog({
                             className="h-10 text-sm!"
                             disabled={acting || (!isDocsLoading && !hasVerifiedDocs)}
                             onClick={() => {
-                              const warning = acceptWarning(applicant.hasInterview, applicant.interviewAt);
+                              const warning = acceptWarning(
+                                applicant.hasInterview,
+                                applicant.interviewAt,
+                                applicant.meetingStatus,
+                              );
                               if (warning) {
                                 setAcceptWarningText(warning);
                               } else {

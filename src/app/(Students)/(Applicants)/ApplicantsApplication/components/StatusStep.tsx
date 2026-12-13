@@ -19,6 +19,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { formatInterviewDateRange } from "@/app/(Coordinator)/CoordinatorApplicants/components/applicant-helpers";
+import { resolveInterviewStatusMeta } from "@/app/(Grantor)/grantMeeting/components/meeting-types";
+import { useMinuteClock } from "@/hooks/use-minute-clock";
 import type { Application } from "@/lib/api/applications";
 import type { ScholarDocument } from "@/lib/api/documents";
 import { DocumentReviewDialog } from "./DocumentReviewDialog";
@@ -40,6 +43,7 @@ export function StatusStep({
   onBackToDocuments,
 }: StatusStepProps) {
   const [previewDoc, setPreviewDoc] = useState<ScholarDocument | null>(null);
+  const now = useMinuteClock();
 
   if (!application) {
     return (
@@ -211,77 +215,167 @@ export function StatusStep({
           </div>
 
           {/* Current Evaluation Stage Callout */}
-          <div className="flex items-start gap-3 rounded-xl border border-navy/15 bg-navy/5 p-4 text-xs">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-navy/10 text-navy mt-0.5">
-              {isApproved ? (
-                <Award className="size-4" />
-              ) : isRejected ? (
-                <AlertCircle className="size-4 text-destructive" />
-              ) : application.interview_at ? (
-                <CalendarClock className="size-4 text-navy" />
-              ) : (
-                <Clock className="size-4 text-navy" />
-              )}
-            </div>
-            <div className="flex-1">
-              <p className="font-semibold text-navy text-sm">
-                {isApproved
-                  ? "Application Accepted & Approved"
-                  : isRejected
-                    ? "Application Evaluation Finished"
-                    : application.interview_at
-                      ? "Interview Session Scheduled"
-                      : "Application in Progress"}
-              </p>
-              <p className="mt-1 text-muted-foreground leading-relaxed">
-                {isApproved
-                  ? "Congratulations! Your scholarship application has been officially accepted. Please proceed to review and sign your scholarship contract above."
-                  : isRejected
-                    ? "Your application review has concluded. The evaluation decision and committee remarks are detailed in the notice above."
-                    : application.interview_at
-                      ? "An interview has been scheduled by the scholarship committee. Check the interview session details below."
-                      : "Your credentials and academic records are actively being reviewed by the scholarship coordinators and grant committee."}
-              </p>
-            </div>
-          </div>
+          {(() => {
+            const calloutMeta = application.interview_at
+              ? resolveInterviewStatusMeta({
+                  interviewAt: application.interview_at,
+                  durationMinutes: application.meeting?.duration_minutes,
+                  rawStatus: application.meeting?.status,
+                  rawStage: application.stage,
+                  now,
+                })
+              : null;
+
+            return (
+              <div className="flex items-start gap-3 rounded-xl border border-navy/15 bg-navy/5 p-4 text-xs">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-navy/10 text-navy mt-0.5">
+                  {isApproved ? (
+                    <Award className="size-4" />
+                  ) : isRejected ? (
+                    <AlertCircle className="size-4 text-destructive" />
+                  ) : application.interview_at ? (
+                    <CalendarClock className="size-4 text-navy" />
+                  ) : (
+                    <Clock className="size-4 text-navy" />
+                  )}
+                </div>
+                <div className="flex-1">
+                  <p className="font-semibold text-navy text-sm">
+                    {isApproved
+                      ? "Application Accepted & Approved"
+                      : isRejected
+                        ? "Application Evaluation Finished"
+                        : calloutMeta?.label === "Live now"
+                          ? "Interview Session Live Now"
+                          : calloutMeta?.label === "Completed"
+                            ? "Interview Session Completed"
+                            : calloutMeta?.label === "No-Show"
+                              ? "Interview Marked as No-Show"
+                              : application.interview_at
+                                ? "Interview Session Scheduled"
+                                : "Application in Progress"}
+                  </p>
+                  <p className="mt-1 text-muted-foreground leading-relaxed">
+                    {isApproved
+                      ? "Congratulations! Your scholarship application has been officially accepted. Please proceed to review and sign your scholarship contract above."
+                      : isRejected
+                        ? "Your application review has concluded. The evaluation decision and committee remarks are detailed in the notice above."
+                        : calloutMeta?.label === "Live now"
+                          ? "Your interview room is currently open. Click Open meeting link below to join the session."
+                          : calloutMeta?.label === "Completed"
+                            ? "Your interview has been marked as completed. The committee is finalizing your evaluation."
+                            : calloutMeta?.label === "No-Show"
+                              ? "Your scheduled interview was marked as a no-show. Check the remarks below for details."
+                              : application.interview_at
+                                ? "An interview has been scheduled by the scholarship committee. Check the interview session details below."
+                                : "Your credentials and academic records are actively being reviewed by the scholarship coordinators and grant committee."}
+                  </p>
+                </div>
+              </div>
+            );
+          })()}
         </CardContent>
       </Card>
 
       {/* INTERVIEW SCHEDULED DETAILS */}
-      {application.interview_at && (
-        <Card className="rounded-[18px]! border-border bg-white shadow-xs">
-          <CardHeader>
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-navy text-white shadow-xs">
-                <CalendarClock className="size-5" />
-              </span>
-              <div>
-                <CardTitle className="text-lg! text-navy">Interview scheduled</CardTitle>
-                <CardDescription className="text-sm!">{formatDateTime(application.interview_at)}</CardDescription>
+      {application.interview_at && (() => {
+        const interviewMeta = resolveInterviewStatusMeta({
+          interviewAt: application.interview_at,
+          durationMinutes: application.meeting?.duration_minutes,
+          rawStatus: application.meeting?.status,
+          rawStage: application.stage,
+          now,
+        });
+        const isInterviewCompleted = interviewMeta.label === "Completed";
+        const isInterviewNoShow = interviewMeta.label === "No-Show";
+        const isInterviewCancelled = interviewMeta.label === "Cancelled";
+        const isPastGraceWindow = interviewMeta.label === "Session ended";
+        const isInterviewLive = interviewMeta.label === "Live now";
+        const canJoinRoom =
+          Boolean(application.interview_meeting_link) &&
+          !isInterviewCompleted &&
+          !isInterviewNoShow &&
+          !isInterviewCancelled &&
+          !isPastGraceWindow;
+
+        return (
+          <Card className="rounded-[18px]! border-border bg-white shadow-xs">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-white shadow-xs ${
+                      isInterviewNoShow || isInterviewCancelled
+                        ? "bg-destructive"
+                        : isInterviewCompleted || isInterviewLive
+                          ? "bg-emerald-600"
+                          : "bg-navy"
+                    }`}
+                  >
+                    <CalendarClock className="size-5" />
+                  </span>
+                  <div>
+                    <CardTitle className="text-lg! text-navy">
+                      {isInterviewCompleted
+                        ? "Interview completed"
+                        : isInterviewNoShow
+                          ? "Interview missed (No-Show)"
+                          : isInterviewCancelled
+                            ? "Interview cancelled"
+                            : isInterviewLive
+                              ? "Interview in progress"
+                              : isPastGraceWindow
+                                ? "Interview session ended"
+                                : interviewMeta.label === "Rescheduled"
+                                  ? "Interview rescheduled"
+                                  : "Interview scheduled"}
+                    </CardTitle>
+                    <CardDescription className="text-sm!">
+                      {formatInterviewDateRange(application.interview_at, application.meeting?.duration_minutes)}
+                    </CardDescription>
+                  </div>
+                </div>
+                <Badge variant="secondary" className={`h-6 px-2.5 text-xs! ${interviewMeta.badgeClass}`}>
+                  {interviewMeta.label}
+                </Badge>
               </div>
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {application.provider_notes && (
-              <p className="text-sm leading-relaxed text-foreground">{application.provider_notes}</p>
-            )}
-            {application.interview_meeting_link && (
-              <Button
-                type="button"
-                variant="outline"
-                className="h-10 self-start text-sm!"
-                onClick={() => window.open(application.interview_meeting_link ?? "", "_blank", "noopener")}
-              >
-                <ExternalLink className="size-4" />
-                Open meeting link
-              </Button>
-            )}
-            {application.reschedule_reason && (
-              <p className="text-xs text-muted-foreground">Reschedule note: {application.reschedule_reason}</p>
-            )}
-          </CardContent>
-        </Card>
-      )}
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              {application.provider_notes && (
+                <p className="text-sm leading-relaxed text-foreground">{application.provider_notes}</p>
+              )}
+              {canJoinRoom && application.interview_meeting_link ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-10 self-start text-sm!"
+                  onClick={() => window.open(application.interview_meeting_link ?? "", "_blank", "noopener")}
+                >
+                  <ExternalLink className="size-4" />
+                  Open meeting link
+                </Button>
+              ) : isInterviewNoShow ? (
+                <p className="rounded-lg border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive">
+                  {application.meeting?.notes ||
+                    application.reschedule_reason ||
+                    "Your scheduled interview was marked as a no-show and the meeting room link has been closed."}
+                </p>
+              ) : isInterviewCompleted ? (
+                <p className="rounded-lg border border-emerald-500/20 bg-emerald-50/50 px-3.5 py-2.5 text-xs text-emerald-800">
+                  Your interview session has been completed. Please check your application status above for the next evaluation update.
+                </p>
+              ) : !isInterviewCancelled && isPastGraceWindow ? (
+                <p className="rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+                  This interview session has ended and the meeting room link is closed. Awaiting coordinator confirmation.
+                </p>
+              ) : null}
+              {!isInterviewNoShow && application.reschedule_reason && (
+                <p className="text-xs text-muted-foreground">Reschedule note: {application.reschedule_reason}</p>
+              )}
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* 4. DOCUMENTS VERIFICATION STATUS (Only show if documents exist) */}
       {documents.length > 0 && (

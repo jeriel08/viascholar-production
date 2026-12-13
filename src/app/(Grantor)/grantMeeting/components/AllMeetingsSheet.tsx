@@ -3,7 +3,7 @@
 import { CalendarDays } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { formatTime } from "./date-utils";
+import { formatTimeRange } from "./date-utils";
 import { getMeetingStatusClass, getMeetingStatusLabel, MONTH_ABBR, type UIMeeting } from "./meeting-types";
 
 interface AllMeetingsSheetProps {
@@ -49,7 +49,7 @@ export function AllMeetingsSheet({ open, onOpenChange, meetings, searchQuery, on
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-navy">{m.title}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {formatTime(m.scheduledAt)} · with {m.applicantName}
+                      {formatTimeRange(m.scheduledAt, m.durationMinutes)} · with {m.applicantName}
                     </span>
                   </span>
                   <Badge variant="secondary" className={`h-6 shrink-0 px-2.5 text-xs! ${getMeetingStatusClass(label)}`}>

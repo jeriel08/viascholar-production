@@ -52,6 +52,7 @@ export default function GrantorMeetingPage() {
             onBook={() => setScheduleOpen(true)}
             onReschedule={setRescheduleTarget}
             onCancelled={() => void m.refresh()}
+            onOutcomeChanged={() => void m.refresh()}
             onJumpToday={m.jumpToToday}
           />
           <MeetingCalendar

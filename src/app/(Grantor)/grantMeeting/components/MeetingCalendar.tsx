@@ -1,11 +1,19 @@
 "use client";
 
-import { CalendarPlus, ChevronLeft, ChevronRight, Video } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { dateKey, getInitials, getMonthMatrix } from "./date-utils";
-import { MONTH_ABBR, MONTH_NAMES, type UIMeeting, WEEKDAY_LABELS } from "./meeting-types";
+import { dateKey, formatTimeRange, getInitials, getMonthMatrix } from "./date-utils";
+import {
+  MONTH_ABBR,
+  MONTH_NAMES,
+  type UIMeeting,
+  WEEKDAY_LABELS,
+  getMeetingStatusClass,
+  getMeetingStatusLabel,
+} from "./meeting-types";
 
 interface MeetingCalendarProps {
   calendarMonth: Date;
@@ -200,25 +208,31 @@ export function MeetingCalendar({
             </p>
           ) : (
             <div className="flex flex-col gap-1">
-              {upcoming.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => onSelectDate(dateKey(m.scheduledAt))}
-                  className="flex w-full items-center gap-2.5 rounded-[10px] p-2 text-left transition-colors hover:bg-tint"
-                >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-[0.7rem] font-bold text-navy">
-                    {getInitials(m.applicantName)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{m.title}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {MONTH_ABBR[m.scheduledAt.getMonth()]} {m.scheduledAt.getDate()} · {m.applicantName}
+              {upcoming.map((m) => {
+                const label = getMeetingStatusLabel(m);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => onSelectDate(dateKey(m.scheduledAt))}
+                    className="flex w-full items-center gap-2.5 rounded-[10px] p-2 text-left transition-colors hover:bg-tint"
+                  >
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-[0.7rem] font-bold text-navy">
+                      {getInitials(m.applicantName)}
                     </span>
-                  </span>
-                  <Video className="size-4 shrink-0 text-muted-foreground" />
-                </button>
-              ))}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold">{m.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {MONTH_ABBR[m.scheduledAt.getMonth()]} {m.scheduledAt.getDate()} ·{" "}
+                        {formatTimeRange(m.scheduledAt, m.durationMinutes)} · {m.applicantName}
+                      </span>
+                    </span>
+                    <Badge variant="secondary" className={`h-5 shrink-0 px-2 text-[0.65rem]! ${getMeetingStatusClass(label)}`}>
+                      {label}
+                    </Badge>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

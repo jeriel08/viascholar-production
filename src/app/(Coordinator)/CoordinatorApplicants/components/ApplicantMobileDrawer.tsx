@@ -21,7 +21,7 @@ import type { ScholarDocument } from "@/lib/api/documents";
 import { ApplicantDocumentsList } from "./ApplicantDocumentsList";
 import { ApplicantEligibilityBanner } from "./ApplicantEligibilityBanner";
 import { ApplicantMobileOverview } from "./ApplicantMobileOverview";
-import { acceptWarning, getStageVariant } from "./applicant-helpers";
+import { acceptWarning, getApplicantScheduleAction, getStageVariant } from "./applicant-helpers";
 import { DocumentVerifyContent } from "./DocumentVerifyContent";
 
 export interface ApplicantMobileDrawerProps {
@@ -81,6 +81,7 @@ export function ApplicantMobileDrawer({
   setAcceptWarningText,
 }: ApplicantMobileDrawerProps) {
   const [mobileSection, setMobileSection] = useState<"overview" | "documents">("overview");
+  const scheduleAction = getApplicantScheduleAction(applicant);
 
   return (
     <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -206,7 +207,7 @@ export function ApplicantMobileDrawer({
               )}
 
               {/* Schedule / Reschedule Meeting button */}
-              {canSchedule && (
+              {canSchedule && scheduleAction.allowed && (
                 <Button
                   type="button"
                   variant="outline"
@@ -215,7 +216,7 @@ export function ApplicantMobileDrawer({
                   onClick={() => setScheduling(true)}
                 >
                   <CalendarClock className="size-4" />
-                  {applicant.hasInterview ? "Reschedule meeting" : "Schedule meeting"}
+                  {scheduleAction.label}
                 </Button>
               )}
 
@@ -263,7 +264,11 @@ export function ApplicantMobileDrawer({
                     className="h-10 text-xs font-semibold bg-navy text-white hover:bg-navy/90"
                     disabled={acting || (!isDocsLoading && !hasVerifiedDocs)}
                     onClick={() => {
-                      const warning = acceptWarning(applicant.hasInterview, applicant.interviewAt);
+                      const warning = acceptWarning(
+                        applicant.hasInterview,
+                        applicant.interviewAt,
+                        applicant.meetingStatus,
+                      );
                       if (warning) {
                         setAcceptWarningText(warning);
                       } else {

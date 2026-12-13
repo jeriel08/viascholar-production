@@ -1,5 +1,6 @@
 "use client";
 
+import { Globe } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +16,14 @@ import {
   scheduleInterview,
 } from "@/lib/api/applications";
 import { listMeetings } from "@/lib/api/meetings";
-import { combineDateAndTime, formatDateTime, parseFlexibleDate } from "./date-utils";
+import {
+  combineDateAndTime,
+  formatDateTime,
+  formatDateTimeRangeInZone,
+  getLocalTimeZoneId,
+  getTimeZoneShortLabel,
+  parseFlexibleDate,
+} from "./date-utils";
 import { DURATION_OPTIONS } from "./meeting-types";
 
 interface ScheduleMeetingDialogProps {
@@ -54,6 +62,12 @@ export function ScheduleMeetingDialog({
   const [submitting, setSubmitting] = useState(false);
   const [currentLabel, setCurrentLabel] = useState<string | null>(null);
   const [loadingCurrent, setLoadingCurrent] = useState(false);
+  const [tzInfo, setTzInfo] = useState<{ id: string; label: string } | null>(null);
+
+  useEffect(() => {
+    const id = getLocalTimeZoneId();
+    setTzInfo({ id, label: getTimeZoneShortLabel(id) });
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -256,6 +270,51 @@ export function ScheduleMeetingDialog({
               </SelectContent>
             </Select>
           </div>
+
+          {tzInfo && (() => {
+            const combinedIso = date && time ? combineDateAndTime(date, time) : null;
+            const previewDate = combinedIso ? new Date(combinedIso) : null;
+            const isValidPreview = previewDate !== null && !Number.isNaN(previewDate.getTime());
+            const durationMin = Number(duration) || 45;
+            const isAbroad = tzInfo.id !== "Asia/Manila";
+
+            return (
+              <div className="rounded-lg border border-border/80 bg-tint/60 px-3.5 py-2.5 text-xs text-muted-foreground">
+                <div className="flex items-start gap-2">
+                  <Globe className="mt-0.5 size-3.5 shrink-0 text-navy" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {isValidPreview && previewDate ? (
+                      <>
+                        <p className="text-foreground">
+                          <span className="font-medium text-muted-foreground">
+                            Your local time ({tzInfo.id} · {tzInfo.label}):{" "}
+                          </span>
+                          <strong className="text-navy">
+                            {formatDateTimeRangeInZone(previewDate, durationMin, tzInfo.id)}
+                          </strong>
+                        </p>
+                        {isAbroad && (
+                          <p className="text-foreground">
+                            <span className="font-medium text-muted-foreground">
+                              Philippine Time (Asia/Manila · PHT):{" "}
+                            </span>
+                            <strong className="text-navy">
+                              {formatDateTimeRangeInZone(previewDate, durationMin, "Asia/Manila")}
+                            </strong>
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p>
+                        Times use your local timezone (<strong className="text-foreground">{tzInfo.id} · {tzInfo.label}</strong>)
+                        and are stored in UTC so overseas Grantors and Philippine applicants each see their own local time.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="meeting-notes">Notes (optional)</Label>

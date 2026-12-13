@@ -1,3 +1,4 @@
+import { resolveInterviewStatusMeta } from "@/app/(Grantor)/grantMeeting/components/meeting-types";
 import type { Applicant, Stage } from "@/components/Coordinatorshared";
 import type { ApplicationStatus, ApplicationWithProfile } from "@/lib/api/applications";
 import type { Contract } from "@/lib/api/contracts";
@@ -124,15 +125,65 @@ export function formatInterviewDateTime(iso: string): string {
   });
 }
 
+export function formatInterviewDateRange(iso: string, durationMinutes?: number | null): string {
+  const start = new Date(iso);
+  if (Number.isNaN(start.getTime())) return iso;
+  const safeDuration =
+    typeof durationMinutes === "number" && Number.isFinite(durationMinutes) && durationMinutes > 0
+      ? durationMinutes
+      : 45;
+  const end = new Date(start.getTime() + safeDuration * 60_000);
+  const dateStr = start.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const startTime = start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const endTime = end.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return `${dateStr} · ${startTime} – ${endTime}`;
+}
+
 // Warning when endorsing/approving before any interview happened, mirroring
 // the reject-confirm pattern. Null means a past interview exists — proceed.
-export function acceptWarning(hasInterview: boolean | undefined, interviewAt?: string | null): string | null {
+export function acceptWarning(
+  hasInterview: boolean | undefined,
+  interviewAt?: string | null,
+  meetingStatus?: string | null,
+): string | null {
+  const statusUpper = (meetingStatus ?? "").toUpperCase();
+  if (statusUpper === "COMPLETED") return null;
+  if (statusUpper === "NO_SHOW") return "The scheduled interview was marked as a no-show.";
+  if (statusUpper === "CANCELLED") return "The scheduled interview was cancelled.";
   if (!hasInterview) return "No interview has been scheduled for this applicant yet.";
   const d = interviewAt ? new Date(interviewAt) : null;
   if (d && !Number.isNaN(d.getTime()) && d.getTime() > Date.now()) {
     return `The interview is scheduled for ${formatInterviewDateTime(interviewAt as string)}, which hasn't happened yet.`;
   }
   return null;
+}
+
+export function getApplicantScheduleAction(applicant: Applicant | null): {
+  allowed: boolean;
+  label: "Schedule meeting" | "Reschedule meeting" | "Schedule New Interview";
+} {
+  if (!applicant) {
+    return { allowed: false, label: "Schedule meeting" };
+  }
+  if (!applicant.hasInterview) {
+    return { allowed: true, label: "Schedule meeting" };
+  }
+  const meta = resolveInterviewStatusMeta({
+    interviewAt: applicant.interviewAt,
+    durationMinutes: applicant.meetingDurationMinutes,
+    rawStatus: applicant.meetingStatus,
+  });
+  if (meta.label === "Completed" || meta.label === "Session ended") {
+    return { allowed: false, label: "Reschedule meeting" };
+  }
+  if (meta.label === "No-Show") {
+    return { allowed: true, label: "Schedule New Interview" };
+  }
+  return { allowed: true, label: "Reschedule meeting" };
 }
 
 export function getInitials(firstName?: string, lastName?: string): string {
@@ -161,6 +212,9 @@ export function mapApplicationToApplicant(
     gwaSource: row.general_average_source,
     hasInterview: row.interview_at != null,
     interviewAt: row.interview_at ?? null,
+    meetingStatus: row.meeting?.status ?? null,
+    meetingDurationMinutes: row.meeting?.duration_minutes ?? 45,
+    meetingNotes: row.meeting?.notes ?? null,
     profileId: p?.profile_id ?? null,
     applied: formatAppliedDate(row.submitted_at),
     stage: resolveDisplayStage(row.status, row.stage),

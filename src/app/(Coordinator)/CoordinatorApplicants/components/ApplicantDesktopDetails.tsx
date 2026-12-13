@@ -1,10 +1,11 @@
 "use client";
 
 import { CalendarClock, Eye, FileSignature } from "lucide-react";
+import { resolveInterviewStatusMeta } from "@/app/(Grantor)/grantMeeting/components/meeting-types";
 import type { Applicant } from "@/components/Coordinatorshared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatGwa, gwaSourceTitle } from "./applicant-helpers";
+import { formatGwa, formatInterviewDateRange, gwaSourceTitle } from "./applicant-helpers";
 
 interface ApplicantDesktopDetailsProps {
   applicant: Applicant;
@@ -145,35 +146,47 @@ export function ApplicantDesktopDetails({ applicant }: ApplicantDesktopDetailsPr
       </div>
 
       {/* Interview Stage Status Info */}
-      {applicant.stage === "Interview" && (
-        <div className="rounded-xl border border-navy/20 bg-navy/5 p-3.5 text-xs text-navy flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <CalendarClock className="size-4 shrink-0 text-navy" />
-            <span>
-              {applicant.hasInterview && applicant.interviewAt ? (
-                <>
-                  Interview scheduled on{" "}
-                  <strong>
-                    {new Date(applicant.interviewAt).toLocaleString(undefined, {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
-                  </strong>
-                </>
-              ) : (
-                <>
-                  Applicant is in <strong>Interview Stage</strong> (no meeting scheduled yet)
-                </>
+      {(applicant.stage === "Interview" || applicant.hasInterview) && (() => {
+        const interviewMeta = applicant.hasInterview
+          ? resolveInterviewStatusMeta({
+              interviewAt: applicant.interviewAt,
+              durationMinutes: applicant.meetingDurationMinutes,
+              rawStatus: applicant.meetingStatus,
+            })
+          : null;
+        return (
+          <div className="rounded-xl border border-navy/20 bg-navy/5 p-3.5 text-xs text-navy flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <CalendarClock className="size-4 shrink-0 text-navy" />
+                <span>
+                  {applicant.hasInterview && applicant.interviewAt ? (
+                    <>
+                      Interview:{" "}
+                      <strong>
+                        {formatInterviewDateRange(applicant.interviewAt, applicant.meetingDurationMinutes)}
+                      </strong>
+                    </>
+                  ) : (
+                    <>
+                      Applicant is in <strong>Interview Stage</strong> (no meeting scheduled yet)
+                    </>
+                  )}
+                </span>
+              </div>
+              {interviewMeta && (
+                <Badge variant="secondary" className={`shrink-0 text-[0.65rem]! ${interviewMeta.badgeClass}`}>
+                  {interviewMeta.label}
+                </Badge>
               )}
-            </span>
+            </div>
+            {applicant.meetingNotes &&
+              (interviewMeta?.label === "Completed" || interviewMeta?.label === "No-Show") && (
+                <p className="pl-6 text-[11px] text-muted-foreground italic">{applicant.meetingNotes}</p>
+              )}
           </div>
-          {applicant.hasInterview && (
-            <Badge variant="outline" className="border-navy/30 bg-white text-navy text-[0.65rem]!">
-              Scheduled
-            </Badge>
-          )}
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

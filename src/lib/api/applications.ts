@@ -19,6 +19,13 @@ export interface Application {
   provider_notes?: string | null;
   rejection_reason?: string | null;
   archived_at?: string | null;
+  meeting?: {
+    meeting_id: number;
+    status: string | null;
+    scheduled_at?: string | null;
+    duration_minutes?: number | null;
+    notes?: string | null;
+  } | null;
   scholar_profile?: Partial<ScholarProfileSummary> | null;
 }
 

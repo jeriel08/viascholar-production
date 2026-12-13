@@ -123,6 +123,7 @@ export default function CoordinatorMeetingPage() {
             onBook={() => setScheduleOpen(true)}
             onReschedule={setRescheduleTarget}
             onCancelled={() => void m.refresh()}
+            onOutcomeChanged={handleMeetingChanged}
             onJumpToday={m.jumpToToday}
           />
           <MeetingCalendar

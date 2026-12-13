@@ -619,6 +619,9 @@ export interface Applicant {
   hasInterview?: boolean;
   // Raw interview timestamp for "before the meeting" confirmations.
   interviewAt?: string | null;
+  meetingStatus?: string | null;
+  meetingDurationMinutes?: number | null;
+  meetingNotes?: string | null;
   // Scholar profile id — needed to provide a contract after approval.
   profileId?: number | null;
   applied: string;
