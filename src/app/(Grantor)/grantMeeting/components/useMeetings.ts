@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSocketEvent } from "@/contexts/SocketContext";
 import { ApiError } from "@/lib/api";
 import { listMeetings, type StaffMeeting } from "@/lib/api/meetings";
 import { dateKey, parseDateKey, parseFlexibleDate, parseTimeToMinutes } from "./date-utils";
@@ -59,9 +60,11 @@ export function useMeetings() {
   const [calendarViewMode, setCalendarViewMode] = useState<"month" | "year">("month");
   const initialized = useRef(false);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setLoadError(null);
+    }
     try {
       const res = await listMeetings({ limit: 200, page: 1 });
       const mapped = res.data
@@ -81,15 +84,29 @@ export function useMeetings() {
         }
       }
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : "Could not load meetings. Please try again.");
+      if (!silent) {
+        setLoadError(err instanceof ApiError ? err.message : "Could not load meetings. Please try again.");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const refreshSilently = useCallback(() => {
+    void refresh(true);
+  }, [refresh]);
+
+  useSocketEvent("interview:scheduled", refreshSilently);
+  useSocketEvent("interview:rescheduled", refreshSilently);
+  useSocketEvent("interview:cancelled", refreshSilently);
+  useSocketEvent("interview:completed", refreshSilently);
+  useSocketEvent("interview:no_show", refreshSilently);
 
   const query = search.trim().toLowerCase();
   const filteredMeetings = useMemo(

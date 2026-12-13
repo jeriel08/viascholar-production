@@ -8,6 +8,7 @@ interface DocumentSummaryFormProps {
   academicYear: string;
   generalAverage: string;
   isReadOnly: boolean;
+  isTor?: boolean;
   onAcademicYearChange: (val: string) => void;
   onGeneralAverageChange: (val: string) => void;
   onComputeAverage: () => void;
@@ -17,6 +18,7 @@ export function DocumentSummaryForm({
   academicYear,
   generalAverage,
   isReadOnly,
+  isTor = false,
   onAcademicYearChange,
   onGeneralAverageChange,
   onComputeAverage,
@@ -35,14 +37,19 @@ export function DocumentSummaryForm({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="academic-year" className="text-xs! font-semibold text-navy">
-            Academic Year <span className="text-amber">*</span>
+            Academic Year{" "}
+            {isTor ? (
+              <span className="font-normal text-muted-foreground">(Optional — multi-term TOR)</span>
+            ) : (
+              <span className="text-amber">*</span>
+            )}
           </Label>
           <Input
             id="academic-year"
             value={academicYear}
             disabled={isReadOnly}
             onChange={(e) => onAcademicYearChange(e.target.value)}
-            placeholder="e.g. 2025-2026"
+            placeholder={isTor ? "Multiple semesters / Optional" : "e.g. 2025-2026"}
             className="mt-1.5 h-10! bg-white! text-xs! sm:text-xs!"
           />
         </div>

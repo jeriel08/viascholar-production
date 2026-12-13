@@ -1,13 +1,34 @@
 import { recordApiStart } from "@/lib/perf-monitor";
 
-const GET_CACHE_TTL_MS = 15_000;
+const GET_CACHE_TTL_MS = 30_000;
+const REFERENCE_CACHE_TTL_MS = 5 * 60 * 1000;
+const REFERENCE_DATA_PREFIXES = [
+  "/api/proxy/settings/programs",
+  "/api/proxy/settings/schools-list",
+  "/api/proxy/settings/staff-contacts",
+  "/api/proxy/settings/schools",
+];
+
+function isReferenceDataPath(path: string): boolean {
+  return REFERENCE_DATA_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
 const inFlightGets = new Map<string, Promise<unknown>>();
 const responseCache = new Map<string, { data: unknown; expiresAt: number }>();
 
-export function clearApiCache(pathPrefix?: string): void {
+export function clearApiCache(pathPrefix?: string, opts?: { preserveReference?: boolean }): void {
+  const preserveReference = opts?.preserveReference === true;
   if (pathPrefix) {
     for (const key of responseCache.keys()) {
-      if (key.startsWith(pathPrefix)) {
+      if (key.startsWith(pathPrefix) && !(preserveReference && isReferenceDataPath(key))) {
+        responseCache.delete(key);
+      }
+    }
+    return;
+  }
+  if (preserveReference) {
+    for (const key of responseCache.keys()) {
+      if (!isReferenceDataPath(key)) {
         responseCache.delete(key);
       }
     }
@@ -145,7 +166,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     }
 
     if (isGet && !bypassCache) {
-      responseCache.set(path, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+      const ttl = isReferenceDataPath(path) ? REFERENCE_CACHE_TTL_MS : GET_CACHE_TTL_MS;
+      responseCache.set(path, { data, expiresAt: Date.now() + ttl });
     } else if (!isGet) {
       if (path.includes("/term-enrollment/pre-audit")) {
         // Read-only pre-audit endpoint uses POST; keep unrelated client caches intact
@@ -154,7 +176,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
         clearApiCache("/api/proxy/academic-baseline/scholar/dashboard-summary");
         clearApiCache("/api/proxy/users/");
       } else {
-        clearApiCache();
+        clearApiCache(undefined, { preserveReference: !path.startsWith("/api/proxy/settings/") });
       }
     }
 

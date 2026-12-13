@@ -1,20 +1,29 @@
 "use client";
 
-import { AlertCircle, ArrowLeft, ExternalLink, Eye, FileText } from "lucide-react";
-import { useMemo } from "react";
+import { AlertCircle, AlertTriangle, ArrowLeft, ExternalLink, Eye, FileText, Loader2, ShieldAlert } from "lucide-react";
+import { useMemo, useState } from "react";
 import { DocumentPreviewCarousel } from "@/app/(Students)/(Applicants)/ApplicantsApplication/components/DocumentReviewDialog/DocumentPreviewCarousel";
 import { DocumentSummaryForm } from "@/app/(Students)/(Applicants)/ApplicantsApplication/components/DocumentReviewDialog/DocumentSummaryForm";
 import { ExtractedMetadataView } from "@/app/(Students)/(Applicants)/ApplicantsApplication/components/DocumentReviewDialog/ExtractedMetadataView";
 import { GradeItemsTable } from "@/app/(Students)/(Applicants)/ApplicantsApplication/components/DocumentReviewDialog/GradeItemsTable";
 import type { ExtractedDataShape } from "@/app/(Students)/(Applicants)/ApplicantsApplication/components/DocumentReviewDialog/types";
 import type { Stage } from "@/components/Coordinatorshared";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { ScholarDocument } from "@/lib/api/documents";
 import { AcademicEvaluationCard } from "./AcademicEvaluationCard";
-import { getDocStatusMeta } from "./document-helpers";
+import { detectDocumentVerificationFlags, getDocStatusMeta, isTorDocument } from "./document-helpers";
 import { useDocumentVerify } from "./useDocumentVerify";
 import { VerifyFooterBar } from "./VerifyFooterBar";
 
@@ -38,10 +47,30 @@ export function DocumentVerifyContent({
   allowBypassConfirmation = false,
 }: DocumentVerifyContentProps) {
   const v = useDocumentVerify(doc, true, onDone, allowBypassConfirmation);
+  const [confirmFlagOpen, setConfirmFlagOpen] = useState(false);
   const meta = doc ? getDocStatusMeta(doc.status) : null;
   const rawExtracted: ExtractedDataShape = useMemo(() => {
     return (doc?.extracted_data as ExtractedDataShape) || {};
   }, [doc]);
+  const verificationFlags = useMemo(
+    () =>
+      detectDocumentVerificationFlags({
+        generalAverage: v.generalAverage,
+        gradeItems: v.gradeItems,
+        extractedData: rawExtracted,
+        globalThreshold: v.globalThreshold,
+      }),
+    [v.generalAverage, v.gradeItems, rawExtracted, v.globalThreshold],
+  );
+
+  function handleVerifyClick() {
+    if (!v.validateForVerify()) return;
+    if (verificationFlags.length > 0) {
+      setConfirmFlagOpen(true);
+      return;
+    }
+    void v.handleVerify();
+  }
 
   if (!doc || !meta) return null;
   const isVerified = doc.status === "VERIFIED";
@@ -212,12 +241,13 @@ export function DocumentVerifyContent({
               <AcademicEvaluationCard
                 generalAverage={v.generalAverage}
                 extractedData={rawExtracted}
-                globalThreshold={90}
+                globalThreshold={v.globalThreshold}
               />
               <DocumentSummaryForm
                 academicYear={v.academicYear}
                 generalAverage={v.generalAverage}
                 isReadOnly={isReadOnly}
+                isTor={isTorDocument(doc)}
                 onAcademicYearChange={v.setAcademicYear}
                 onGeneralAverageChange={v.setGeneralAverage}
                 onComputeAverage={v.handleComputeAverage}
@@ -258,9 +288,72 @@ export function DocumentVerifyContent({
           onStartRequestChanges={() => v.setRequestingChanges(true)}
           onCancelRequestChanges={() => v.setRequestingChanges(false)}
           onSendRequestChanges={v.handleSendRequestChanges}
-          onVerify={v.handleVerify}
+          onVerify={handleVerifyClick}
         />
       )}
+
+      <AlertDialog open={confirmFlagOpen} onOpenChange={setConfirmFlagOpen}>
+        <AlertDialogContent className="sm:max-w-lg!">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-base font-bold text-rose-900">
+              <ShieldAlert className="size-5 shrink-0 text-rose-600" />
+              <span>Verify Flagged Document?</span>
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs leading-relaxed">
+              This document for <strong className="text-foreground">{applicantName}</strong> has{" "}
+              {verificationFlags.length} active {verificationFlags.length === 1 ? "flag" : "flags"}. Please confirm
+              you have reviewed the flagged information before verifying.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="space-y-2.5 rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 text-xs">
+            {verificationFlags.map((flag) => (
+              <div
+                key={flag.code}
+                className={`flex items-start gap-2 rounded-lg border p-2.5 ${
+                  flag.severity === "destructive"
+                    ? "border-rose-200 bg-white text-rose-900"
+                    : "border-amber-200 bg-amber-50/70 text-amber-900"
+                }`}
+              >
+                <AlertTriangle
+                  className={`mt-0.5 size-4 shrink-0 ${
+                    flag.severity === "destructive" ? "text-rose-600" : "text-amber-600"
+                  }`}
+                />
+                <div className="min-w-0">
+                  <p className="font-semibold">{flag.title}</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">{flag.detail}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+            Verifying will record these grades on the applicant&apos;s evaluation. If the document is unclear or
+            incorrect, go back and click <strong className="text-foreground">Request changes</strong> instead.
+          </p>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={v.submitting} className="text-xs!">
+              Go Back &amp; Review
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              className="gap-1.5 text-xs!"
+              disabled={v.submitting}
+              onClick={async () => {
+                await v.handleVerify();
+                setConfirmFlagOpen(false);
+              }}
+            >
+              {v.submitting && <Loader2 className="size-3.5 animate-spin" />}
+              <span>{v.submitting ? "Verifying..." : "Verify Anyway"}</span>
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

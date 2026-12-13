@@ -124,9 +124,15 @@ export function DayTimeline({
   const minutesOf = (m: UIMeeting) => m.scheduledAt.getHours() * 60 + m.scheduledAt.getMinutes();
   if (dayMeetings.length > 0) {
     const mins = dayMeetings.map(minutesOf);
-    startHour = Math.max(6, Math.floor(Math.min(...mins) / 60) - 1);
-    endHour = Math.min(21, Math.ceil(Math.max(...mins) / 60) + 2);
-    if (endHour - startHour < 6) endHour = startHour + 6;
+    const minStartHour = Math.floor(Math.min(...mins) / 60);
+    const maxEndHour = Math.ceil(
+      Math.max(...dayMeetings.map((m) => minutesOf(m) + (m.durationMinutes || 45))) / 60,
+    );
+    startHour = Math.max(0, minStartHour - 1);
+    endHour = Math.min(24, Math.max(maxEndHour + 1, startHour + 6));
+    if (endHour - startHour < 6) {
+      startHour = Math.max(0, endHour - 6);
+    }
   }
   const hoursArr = Array.from({ length: endHour - startHour + 1 }, (_, i) => startHour + i);
   const trackHeight = (endHour - startHour) * HOUR_H;
@@ -238,7 +244,7 @@ export function DayTimeline({
               )}
             </div>
           ) : (
-            <div className="flex">
+            <div className="flex pt-2 pb-10">
               <div className="relative w-14 shrink-0" style={{ height: trackHeight }}>
                 {hoursArr.slice(0, -1).map((h) => (
                   <span

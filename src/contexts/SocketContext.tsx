@@ -344,6 +344,24 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
           showToastRef.current("An interview meeting was cancelled.", "warning");
         });
 
+        socketInstance.on("interview:completed", () => {
+          const staffRoles = ["ADMIN", "COORDINATOR", "GRANTOR"];
+          if (staffRoles.includes(userRef.current?.role || "")) {
+            showToastRef.current("Interview marked as completed.", "success");
+          } else {
+            showToastRef.current("Your interview has been marked as completed.", "success");
+          }
+        });
+
+        socketInstance.on("interview:no_show", () => {
+          const staffRoles = ["ADMIN", "COORDINATOR", "GRANTOR"];
+          if (staffRoles.includes(userRef.current?.role || "")) {
+            showToastRef.current("Interview marked as no-show.", "warning");
+          } else {
+            showToastRef.current("Your scheduled interview was marked as a no-show.", "warning");
+          }
+        });
+
         socketInstance.on("contract:created", (data?: { studentName?: string }) => {
           const staffRoles = ["ADMIN", "COORDINATOR", "GRANTOR"];
           if (staffRoles.includes(userRef.current?.role || "")) {

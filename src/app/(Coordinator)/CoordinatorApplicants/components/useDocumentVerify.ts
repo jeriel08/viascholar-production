@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { EditableGradeItem } from "@/app/(Students)/(Applicants)/ApplicantsApplication/components/DocumentReviewDialog/types";
+import type {
+  EditableGradeItem,
+  ExtractedDataShape,
+} from "@/app/(Students)/(Applicants)/ApplicantsApplication/components/DocumentReviewDialog/types";
 import { generatePreviewPageUrls } from "@/app/(Students)/(Applicants)/ApplicantsApplication/components/DocumentReviewDialog/types";
 import type { Stage } from "@/components/Coordinatorshared";
 import type { CarouselApi } from "@/components/ui/carousel";
@@ -13,8 +16,9 @@ import {
   staffVerifyDocument,
   verifyDocument,
 } from "@/lib/api/documents";
+import { getSettings } from "@/lib/api/settings";
 import { normalizeStage } from "./applicant-helpers";
-import { initialDocSummary, toEditableGradeItems } from "./document-helpers";
+import { computeWeightedGwa, initialDocSummary, isForm138Document, toEditableGradeItems } from "./document-helpers";
 
 export function useDocumentVerify(
   doc: ScholarDocument | null,
@@ -29,6 +33,7 @@ export function useDocumentVerify(
 
   const [academicYear, setAcademicYear] = useState("");
   const [generalAverage, setGeneralAverage] = useState("");
+  const [globalThreshold, setGlobalThreshold] = useState(90);
   const [gradeItems, setGradeItems] = useState<EditableGradeItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
@@ -59,6 +64,21 @@ export function useDocumentVerify(
   }, [doc, open]);
 
   useEffect(() => {
+    if (!open) return;
+    let active = true;
+    getSettings()
+      .then((res) => {
+        if (active && res?.grade_threshold != null && Number.isFinite(Number(res.grade_threshold))) {
+          setGlobalThreshold(Number(res.grade_threshold));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  useEffect(() => {
     if (!carouselApi) return;
     const onSelect = () => setCurrentPage(carouselApi.selectedScrollSnap() + 1);
     carouselApi.on("select", onSelect);
@@ -83,11 +103,14 @@ export function useDocumentVerify(
   }
 
   function handleComputeAverage() {
-    const valid = gradeItems.filter((i) => i.grade !== "" && !Number.isNaN(Number(i.grade)));
-    if (valid.length === 0) return;
-    const weighted = valid.reduce((sum, i) => sum + Number(i.grade) * (i.units || 1), 0);
-    const units = valid.reduce((sum, i) => sum + (i.units || 1), 0);
-    setGeneralAverage(units > 0 ? (weighted / units).toFixed(2) : "0");
+    const extracted = (doc?.extracted_data ?? {}) as ExtractedDataShape;
+    const computed = computeWeightedGwa(gradeItems, {
+      isForm138: isForm138Document(doc),
+      gradingLegend: extracted.grading_legend,
+    });
+    if (computed !== null) {
+      setGeneralAverage(computed.toFixed(2));
+    }
   }
 
   function buildPayload(): {
@@ -121,17 +144,31 @@ export function useDocumentVerify(
     };
   }
 
-  async function handleVerify() {
-    if (!doc) return;
+  function validateForVerify(): boolean {
+    if (!doc) return false;
     if (doc.status === "VERIFIED") {
       setFormError("This document is already verified.");
-      return;
+      return false;
     }
     if (doc.status !== "STUDENT_CONFIRMED" && !allowBypassConfirmation) {
       setFormError("Cannot verify: The applicant must review and confirm this document first.");
-      return;
+      return false;
     }
     setFormError("");
+    if (allowBypassConfirmation && gradeItems.length === 0 && doc.document_type !== "CCG") {
+      return true;
+    }
+    try {
+      buildPayload();
+      return true;
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Invalid grades.");
+      return false;
+    }
+  }
+
+  async function handleVerify() {
+    if (!validateForVerify() || !doc) return;
     if (allowBypassConfirmation && gradeItems.length === 0 && doc.document_type !== "CCG") {
       setSubmitting(true);
       try {
@@ -188,6 +225,7 @@ export function useDocumentVerify(
     setAcademicYear,
     generalAverage,
     setGeneralAverage,
+    globalThreshold,
     gradeItems,
     submitting,
     formError,
@@ -201,6 +239,7 @@ export function useDocumentVerify(
     handleAddSubject,
     handleRemoveSubject,
     handleComputeAverage,
+    validateForVerify,
     handleVerify,
     handleSendRequestChanges,
   };

@@ -6,6 +6,7 @@ import type { ExtractedDataShape } from "@/app/(Students)/(Applicants)/Applicant
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { listSchoolGradings, verifySchoolGrading } from "@/lib/api/settings";
+import { normalizeGwaToPercent, resolveScaleType } from "./document-helpers";
 
 interface AcademicEvaluationCardProps {
   generalAverage: string;
@@ -27,35 +28,15 @@ export function AcademicEvaluationCard({
   const schoolName = extractedData.school_name || "School";
 
   // Determine scale type
-  const scaleType = useMemo(() => {
-    if (legend?.grading_scale) return legend.grading_scale;
-    if (hasValidGa) {
-      if (rawGa <= 4.0 && rawGa >= 1.0) {
-        // If highest grade is 4.0 or raw grade > 3.0 (likely UM scale)
-        if (rawGa > 3.0 || legend?.highest_grade === 4) return "NUMERIC_4_POINT";
-        return "NUMERIC_5_POINT";
-      }
-      if (rawGa > 5.0) return "PERCENTAGE_100";
-    }
-    return "NUMERIC_4_POINT";
-  }, [legend, hasValidGa, rawGa]);
+  const scaleType = useMemo(
+    () => resolveScaleType(hasValidGa ? rawGa : null, legend),
+    [legend, hasValidGa, rawGa],
+  );
 
   // Compute normalized universal percentage (0-100%)
   const normalizedPercent = useMemo(() => {
     if (!hasValidGa) return null;
-    if (scaleType === "PERCENTAGE_100") {
-      return Math.min(100, Math.max(0, rawGa));
-    }
-    if (scaleType === "NUMERIC_5_POINT") {
-      // 1.00 = 100%, 3.00 = 75%
-      if (rawGa <= 1.0) return 100;
-      if (rawGa <= 3.0) return 100 - ((rawGa - 1.0) / 2.0) * 25;
-      return Math.max(0, 75 - ((rawGa - 3.0) / 2.0) * 25);
-    }
-    // NUMERIC_4_POINT (UM: 4.00 = 100%, 2.00 = 75%, 1.00 = 50%)
-    if (rawGa >= 4.0) return 100;
-    if (rawGa >= 2.0) return 75 + ((rawGa - 2.0) / 2.0) * 25;
-    return Math.max(0, 75 - ((2.0 - rawGa) / 1.0) * 25);
+    return normalizeGwaToPercent(rawGa, scaleType);
   }, [rawGa, hasValidGa, scaleType]);
 
   const meetsThreshold = normalizedPercent != null && normalizedPercent >= globalThreshold;

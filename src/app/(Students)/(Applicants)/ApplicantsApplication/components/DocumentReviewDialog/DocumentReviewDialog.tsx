@@ -2,6 +2,10 @@
 
 import { AlertCircle, FileText, Info, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import {
+  computeWeightedGwa,
+  isForm138Document,
+} from "@/app/(Coordinator)/CoordinatorApplicants/components/document-helpers";
 import { Button } from "@/components/ui/button";
 import type { CarouselApi } from "@/components/ui/carousel";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -89,15 +93,6 @@ export function DocumentReviewDialog({
     const ay = rawConfirmed?.academic_year || rawExtracted?.academic_year || "";
     setAcademicYear(ay);
 
-    // Populate GA
-    const ga =
-      rawConfirmed?.general_average != null
-        ? String(rawConfirmed.general_average)
-        : rawExtracted?.general_average != null
-          ? String(rawExtracted.general_average)
-          : "";
-    setGeneralAverage(ga);
-
     // Populate Grades
     let rawList: ExtractedGradeRaw[] = [];
     if (Array.isArray(rawConfirmed?.grade_items) && rawConfirmed.grade_items.length > 0) {
@@ -119,6 +114,20 @@ export function DocumentReviewDialog({
     }));
 
     setGradeItems(initialItems);
+
+    // Populate GA (with computed fallback if TOR omitted an explicit general_average)
+    const explicitGa = rawConfirmed?.general_average ?? rawExtracted?.general_average;
+    const numGa =
+      explicitGa != null && String(explicitGa).trim() !== "" ? Number(explicitGa) : Number.NaN;
+    if (Number.isFinite(numGa) && numGa > 0) {
+      setGeneralAverage(String(explicitGa));
+    } else {
+      const computedGa = computeWeightedGwa(initialItems, {
+        isForm138: isForm138Document(doc),
+        gradingLegend: rawExtracted?.grading_legend,
+      });
+      setGeneralAverage(computedGa !== null ? computedGa.toFixed(2) : "");
+    }
   }, [doc, open, rawConfirmed, rawExtracted]);
 
   const isOcrPending =
@@ -190,9 +199,18 @@ export function DocumentReviewDialog({
             }))
           : undefined;
 
+      const fallbackGa =
+        parsedGa ??
+        (rawExtracted?.general_average ? Number(rawExtracted.general_average) : undefined) ??
+        computeWeightedGwa(validGradedItems, {
+          isForm138: isForm138Document(doc),
+          gradingLegend: rawExtracted?.grading_legend,
+        }) ??
+        undefined;
+
       await onConfirm(doc.document_id, {
         academic_year: academicYear.trim() || rawExtracted?.academic_year || undefined,
-        general_average: parsedGa ?? (rawExtracted?.general_average ? Number(rawExtracted.general_average) : undefined),
+        general_average: fallbackGa,
         grade_items: payloadGradeItems,
       });
 

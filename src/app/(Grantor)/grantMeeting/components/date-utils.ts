@@ -41,8 +41,9 @@ export function formatTimeLabel(minutes: number): string {
 }
 
 export function formatHourLabel(hour: number): string {
-  const period = hour >= 12 ? "PM" : "AM";
-  let h12 = hour % 12;
+  const h24 = ((hour % 24) + 24) % 24;
+  const period = h24 >= 12 ? "PM" : "AM";
+  let h12 = h24 % 12;
   if (h12 === 0) h12 = 12;
   return `${h12} ${period}`;
 }

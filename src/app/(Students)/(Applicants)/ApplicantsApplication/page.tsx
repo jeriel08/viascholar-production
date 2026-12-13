@@ -56,12 +56,11 @@ export default function ApplicantsApplicationPage() {
     }
   }, []);
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
-    setLoadError("");
-    void listAcademicPrograms(true).catch(() => undefined);
-    void listSchools(true).catch(() => undefined);
-    void getStaffContacts().catch(() => undefined);
+  const fetchAll = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setLoadError("");
+    }
     try {
       const [app, docs] = await Promise.all([
         getMyApplication().catch((err: unknown) => {
@@ -81,10 +80,24 @@ export default function ApplicantsApplicationPage() {
       }
     } catch (err) {
       console.error("Failed to load application:", err);
-      setLoadError(err instanceof ApiError ? err.message : "Failed to load your application.");
+      if (!silent) {
+        setLoadError(err instanceof ApiError ? err.message : "Failed to load your application.");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
+  }, []);
+
+  const refreshSilently = useCallback(() => {
+    void fetchAll(true);
+  }, [fetchAll]);
+
+  useEffect(() => {
+    void listAcademicPrograms(true).catch(() => undefined);
+    void listSchools(true).catch(() => undefined);
+    void getStaffContacts().catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -108,12 +121,14 @@ export default function ApplicantsApplicationPage() {
     await refreshDocuments();
     showToast("AI extraction completed! Your grades are ready to review.");
   });
-  useSocketEvent("document:changes_requested", fetchAll);
-  useSocketEvent("document:verified", fetchAll);
-  useSocketEvent("application:stage_updated", fetchAll);
-  useSocketEvent("interview:scheduled", fetchAll);
-  useSocketEvent("interview:rescheduled", fetchAll);
-  useSocketEvent("interview:cancelled", fetchAll);
+  useSocketEvent("document:changes_requested", refreshSilently);
+  useSocketEvent("document:verified", refreshSilently);
+  useSocketEvent("application:stage_updated", refreshSilently);
+  useSocketEvent("interview:scheduled", refreshSilently);
+  useSocketEvent("interview:rescheduled", refreshSilently);
+  useSocketEvent("interview:cancelled", refreshSilently);
+  useSocketEvent("interview:completed", refreshSilently);
+  useSocketEvent("interview:no_show", refreshSilently);
 
   // Auto-poll while any document is being analyzed by AI (status === "PENDING")
   useEffect(() => {
@@ -191,7 +206,7 @@ export default function ApplicantsApplicationPage() {
 
   async function handleSubmitApplication(values: ApplicationFormValues): Promise<void> {
     await wrapAction(async () => {
-      await createApplication({
+      const savedApp = await createApplication({
         scholarship_track: values.scholarship_track,
         student_number: values.student_number,
         student_address: values.student_address,
@@ -202,11 +217,11 @@ export default function ApplicantsApplicationPage() {
         ...(values.phone_number ? { phone_number: values.phone_number } : {}),
         ...(values.relative_employee ? { relative_employee: values.relative_employee } : {}),
       });
-      // The backend upserts the scholar profile on submit — pull the fresh
-      // profile so step 1 repopulates when the applicant comes back.
-      await refreshUser();
-      await fetchAll();
+      setApplication(savedApp);
+      initializedRef.current = true;
       changeStep(2);
+      // Sync user profile in background so step 1 stays prefilled on future visits.
+      void refreshUser();
     }, hasConfirmedDoc ? "Details updated successfully!" : "Details saved! Next, upload your required document.");
   }
 
@@ -315,7 +330,7 @@ export default function ApplicantsApplicationPage() {
           <div className="flex flex-col items-center gap-4 rounded-[18px]! border border-border bg-white px-6 py-14 text-center shadow-xs">
             <p className="text-base font-semibold text-navy">Could not load your application</p>
             <p className="text-sm text-muted-foreground">{loadError}</p>
-            <button type="button" onClick={fetchAll} className="h-11 rounded-lg px-5 text-sm! font-medium shadow-xs">
+            <button type="button" onClick={() => void fetchAll()} className="h-11 rounded-lg px-5 text-sm! font-medium shadow-xs">
               Try again
             </button>
           </div>

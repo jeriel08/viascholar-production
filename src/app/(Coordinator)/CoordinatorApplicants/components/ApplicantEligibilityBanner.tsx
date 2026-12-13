@@ -2,11 +2,15 @@
 
 import { Award, FileQuestion } from "lucide-react";
 import { useMemo } from "react";
-import type { ExtractedDataShape } from "@/app/(Students)/(Applicants)/ApplicantsApplication/components/DocumentReviewDialog/types";
+import type {
+  ConfirmedDataShape,
+  ExtractedDataShape,
+} from "@/app/(Students)/(Applicants)/ApplicantsApplication/components/DocumentReviewDialog/types";
 import type { Applicant } from "@/components/Coordinatorshared";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ScholarDocument } from "@/lib/api/documents";
+import { computeWeightedGwa, isForm138Document, normalizeGwaToPercent } from "./document-helpers";
 
 interface ApplicantEligibilityBannerProps {
   applicant: Applicant;
@@ -33,7 +37,7 @@ export function ApplicantEligibilityBanner({
   }, [documents]);
 
   const extracted = (primaryDoc?.extracted_data ?? {}) as ExtractedDataShape;
-  const confirmed = (primaryDoc?.confirmed_data ?? {}) as Record<string, unknown>;
+  const confirmed = (primaryDoc?.confirmed_data ?? {}) as ConfirmedDataShape;
 
   // Resolve raw average
   const rawAverage = useMemo(() => {
@@ -48,8 +52,29 @@ export function ApplicantEligibilityBanner({
     if (applicant.gwa != null && applicant.gwa > 0) {
       return applicant.gwa;
     }
+    if (primaryDoc) {
+      const items =
+        Array.isArray(confirmed?.grade_items) && confirmed.grade_items.length > 0
+          ? confirmed.grade_items
+          : Array.isArray(extracted?.grades)
+            ? extracted.grades
+            : [];
+      const computed = computeWeightedGwa(
+        items.map((g) => ({
+          subject_code: String(g.subject_code || ""),
+          subject_name: String(g.subject_name || ""),
+          units: g.units,
+          grade: g.grade,
+        })),
+        {
+          isForm138: isForm138Document(primaryDoc),
+          gradingLegend: extracted.grading_legend,
+        },
+      );
+      if (computed !== null) return computed;
+    }
     return null;
-  }, [confirmed, extracted, applicant.gwa]);
+  }, [confirmed, extracted, applicant.gwa, primaryDoc]);
 
   // Determine scale type
   const legend = extracted?.grading_legend;
@@ -68,18 +93,7 @@ export function ApplicantEligibilityBanner({
   // Compute normalized percentage (0-100%)
   const normalizedPercent = useMemo(() => {
     if (rawAverage == null) return null;
-    if (scaleType === "PERCENTAGE_100") {
-      return Math.min(100, Math.max(0, rawAverage));
-    }
-    if (scaleType === "NUMERIC_5_POINT") {
-      if (rawAverage <= 1.0) return 100;
-      if (rawAverage <= 3.0) return 100 - ((rawAverage - 1.0) / 2.0) * 25;
-      return Math.max(0, 75 - ((rawAverage - 3.0) / 2.0) * 25);
-    }
-    // NUMERIC_4_POINT
-    if (rawAverage >= 4.0) return 100;
-    if (rawAverage >= 2.0) return 75 + ((rawAverage - 2.0) / 2.0) * 25;
-    return Math.max(0, 75 - ((2.0 - rawAverage) / 1.0) * 25);
+    return normalizeGwaToPercent(rawAverage, scaleType);
   }, [rawAverage, scaleType]);
 
   const meetsThreshold = normalizedPercent != null && normalizedPercent >= globalThreshold;

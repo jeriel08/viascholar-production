@@ -51,8 +51,9 @@ function readCachedBadges(cacheKey: string | null): BadgeSnapshot {
 // the sidebar never flashes stale mock numbers — undefined means no badge.
 export function useStaffBadges(opts: { includeApplicants: boolean; role?: SidebarRole }): StaffBadges {
   const { user } = useAuth();
+  const disabled = opts.role === "applicant";
   const userId = user?.user_id ?? null;
-  const cacheKey = userId != null ? `${userId}:${opts.role ?? "none"}` : null;
+  const cacheKey = !disabled && userId != null ? `${userId}:${opts.role ?? "none"}` : null;
 
   if (userId !== cachedUserId) {
     badgeCache.clear();
@@ -68,7 +69,7 @@ export function useStaffBadges(opts: { includeApplicants: boolean; role?: Sideba
 
   const refreshBadges = useCallback(
     (force = false) => {
-      if (userId == null || !cacheKey) {
+      if (disabled || userId == null || !cacheKey) {
         return undefined;
       }
 
@@ -100,7 +101,7 @@ export function useStaffBadges(opts: { includeApplicants: boolean; role?: Sideba
         alive = false;
       };
     },
-    [opts.includeApplicants, userId, cacheKey],
+    [disabled, opts.includeApplicants, userId, cacheKey],
   );
 
   useEffect(() => {
@@ -108,6 +109,7 @@ export function useStaffBadges(opts: { includeApplicants: boolean; role?: Sideba
   }, [refreshBadges]);
 
   const scheduleForcedRefresh = useCallback(() => {
+    if (disabled) return;
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
@@ -115,7 +117,7 @@ export function useStaffBadges(opts: { includeApplicants: boolean; role?: Sideba
       debounceTimerRef.current = null;
       refreshBadges(true);
     }, 300);
-  }, [refreshBadges]);
+  }, [disabled, refreshBadges]);
 
   useEffect(() => {
     return () => {
@@ -131,6 +133,8 @@ export function useStaffBadges(opts: { includeApplicants: boolean; role?: Sideba
   useSocketEvent("interview:scheduled", scheduleForcedRefresh);
   useSocketEvent("interview:rescheduled", scheduleForcedRefresh);
   useSocketEvent("interview:cancelled", scheduleForcedRefresh);
+  useSocketEvent("interview:completed", scheduleForcedRefresh);
+  useSocketEvent("interview:no_show", scheduleForcedRefresh);
   useSocketEvent("baseline:submitted_for_review", scheduleForcedRefresh);
   useSocketEvent("baseline:frozen", scheduleForcedRefresh);
   useSocketEvent("baseline:unfrozen", scheduleForcedRefresh);
