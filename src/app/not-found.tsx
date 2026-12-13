@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { DASHBOARD_MAP } from "@/app/(Authentication)/components/data";
+import { getRoleHomePath } from "@/app/(Authentication)/components/data";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import searchAnimation from "../../public/lottie_animations/SearchFile.json";
@@ -20,7 +20,7 @@ export default function NotFound() {
     setMounted(true);
   }, []);
 
-  const homeHref = user ? (DASHBOARD_MAP[user.role] ?? "/") : "/";
+  const homeHref = user ? getRoleHomePath(user) : "/";
   const homeLabel = user ? "Go to Dashboard" : "Return to Home";
 
   return (

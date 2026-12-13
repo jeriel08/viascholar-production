@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/contexts/AuthContext";
 import { type MfaChallengeResponse, MfaRequiredError } from "@/lib/api/auth";
-import { DASHBOARD_MAP } from "./data";
+import { getRoleHomePath } from "./data";
 
 export function GoogleIcon() {
   return (
@@ -109,7 +109,7 @@ export function SocialBlock({ onMfaRequired }: { onMfaRequired?: (challenge: Mfa
         setError("");
         try {
           const user = await loginWithGoogle(response.credential);
-          router.push(DASHBOARD_MAP[user.role] ?? "/ApplicantsApplication");
+          router.push(getRoleHomePath(user));
         } catch (err) {
           if (err instanceof MfaRequiredError && onMfaRequired) {
             setLoading(false);
@@ -207,7 +207,7 @@ export function SocialBlock({ onMfaRequired }: { onMfaRequired?: (challenge: Mfa
             setLoadingMessage("Signing you in to ViaScholar…");
             loginWithGoogle(simulatedEmail)
               .then((user) => {
-                router.push(DASHBOARD_MAP[user.role] ?? "/ApplicantsApplication");
+                router.push(getRoleHomePath(user));
               })
               .catch((err) => {
                 if (err instanceof MfaRequiredError && onMfaRequired) {
@@ -234,7 +234,7 @@ export function SocialBlock({ onMfaRequired }: { onMfaRequired?: (challenge: Mfa
       setLoadingMessage("Signing you in to ViaScholar…");
       try {
         const user = await loginWithGoogle(simulatedEmail);
-        router.push(DASHBOARD_MAP[user.role] ?? "/ApplicantsApplication");
+        router.push(getRoleHomePath(user));
       } catch (err) {
         if (err instanceof MfaRequiredError && onMfaRequired) {
           setLoading(false);

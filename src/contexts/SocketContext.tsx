@@ -3,6 +3,7 @@
 import type React from "react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
+import { getRoleHomePath } from "@/app/(Authentication)/components/data";
 import { useToast } from "@/components/ToastContext";
 import { clearApiCache } from "@/lib/api";
 import { formatRoleLabel, formatStageLabel } from "@/lib/formatters";
@@ -229,11 +230,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
                 freshUser?.role === "SCHOLAR" &&
                 window.location.pathname.startsWith("/Applicants")
               ) {
-                const status = freshUser.scholar_profile?.academic_baseline_status;
-                const needsOnboarding =
-                  !status ||
-                  ["PENDING_SCHOOL_SELECTION", "PENDING_PROSPECTUS", "PENDING_HISTORICAL_CCG"].includes(status);
-                const target = needsOnboarding ? "/scholar-onboarding" : "/scholardashboard";
+                const target = getRoleHomePath(freshUser);
                 setTimeout(() => {
                   if (window.location.pathname.startsWith("/Applicants")) {
                     window.location.href = target;

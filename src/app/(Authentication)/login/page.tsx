@@ -10,7 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { type MfaChallengeResponse, MfaRequiredError } from "@/lib/api/auth";
 import { AuthShell } from "../components/AuthShell";
 import { CheckboxField } from "../components/CheckboxField";
-import { DASHBOARD_MAP, roleLabel } from "../components/data";
+import { getRoleHomePath, roleLabel } from "../components/data";
 import { InputField } from "../components/InputField";
 import { MfaVerificationStep } from "../components/MfaVerificationStep";
 import { ModeTabs } from "../components/ModeTabs";
@@ -53,8 +53,7 @@ function SignInForm({ onMfaRequired }: { onMfaRequired: (challenge: MfaChallenge
     setLoading(true);
     try {
       const loggedInUser = await login(email, password, remember);
-      const dashboardPath = getRoleTarget(loggedInUser);
-      router.push(dashboardPath);
+      router.push(getRoleHomePath(loggedInUser));
     } catch (err: unknown) {
       if (err instanceof MfaRequiredError) {
         setLoading(false);
@@ -140,27 +139,10 @@ function SignInForm({ onMfaRequired }: { onMfaRequired: (challenge: MfaChallenge
   );
 }
 
-function getRoleTarget(
-  user: { role: string; scholar_profile?: { academic_baseline_status?: string } | null } | null,
-): string {
-  if (!user) return "/";
-  if (user.role === "SCHOLAR") {
-    const status = user.scholar_profile?.academic_baseline_status;
-    if (status && ["PENDING_SCHOOL_SELECTION", "PENDING_PROSPECTUS", "PENDING_HISTORICAL_CCG"].includes(status)) {
-      return "/scholar-onboarding";
-    }
-    return "/scholardashboard";
-  }
-  if (user.role === "APPLICANT") {
-    return "/ApplicantsApplication";
-  }
-  return DASHBOARD_MAP[user.role] ?? "/";
-}
-
 function SignedInPanel() {
   const { user } = useAuth();
   const role = user?.role ?? "";
-  const dashboardPath = getRoleTarget(user);
+  const dashboardPath = getRoleHomePath(user);
 
   return (
     <SuccessPanel
@@ -183,8 +165,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      const target = getRoleTarget(user);
-      router.replace(target);
+      router.replace(getRoleHomePath(user));
     }
   }, [user, loading, router]);
 
@@ -202,7 +183,7 @@ export default function LoginPage() {
           purpose={mfaChallenge.mfaPurpose ?? "LOGIN"}
           onSuccess={(loggedInUser) => {
             setMfaChallenge(null);
-            router.push(getRoleTarget(loggedInUser));
+            router.push(getRoleHomePath(loggedInUser));
           }}
           onCancel={() => setMfaChallenge(null)}
         />

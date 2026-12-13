@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import type React from "react";
 import { useEffect } from "react";
-import { DASHBOARD_MAP } from "@/app/(Authentication)/components/data";
+import { getRoleHomePath } from "@/app/(Authentication)/components/data";
 import { VerifyingPermissionScreen } from "@/components/VerifyingPermissionScreen";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -28,7 +28,7 @@ export function RoleGuard({ allowedRoles, children }: RoleGuardProps) {
     }
 
     if (!isAuthorized) {
-      const fallback = DASHBOARD_MAP[user.role.toUpperCase()] ?? "/login";
+      const fallback = getRoleHomePath(user);
       router.replace(fallback);
     }
   }, [user, loading, isAuthorized, router]);

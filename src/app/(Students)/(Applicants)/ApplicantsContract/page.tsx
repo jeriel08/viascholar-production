@@ -4,6 +4,7 @@ import { AlertCircle, FileText } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { getRoleHomePath } from "@/app/(Authentication)/components/data";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -61,12 +62,12 @@ export default function ApplicantsContractPage() {
   async function handleSigned() {
     const freshUser = await refreshUser();
     if (freshUser?.role === "SCHOLAR") {
-      window.location.href = "/scholar-onboarding";
+      window.location.href = getRoleHomePath(freshUser);
     } else {
       try {
         const me = await getMe();
         if (me.role === "SCHOLAR") {
-          window.location.href = "/scholar-onboarding";
+          window.location.href = getRoleHomePath(me);
         } else {
           router.push("/ApplicantsDashboard");
         }

@@ -84,7 +84,13 @@ export function ContractCard({ contract, onChanged, onSigned }: ContractCardProp
                   {signing ? "Hide signing" : "Review & sign"}
                 </Button>
               </div>
-              {signing && <SignContractForm contractId={contract.contract_id} onDone={onSigned} />}
+              {signing && (
+                <SignContractForm
+                  contractId={contract.contract_id}
+                  contractNumber={contract.contract_number}
+                  onDone={onSigned}
+                />
+              )}
             </>
           ) : (
             <>
