@@ -42,6 +42,8 @@ export function ScholarDeadlinesBanner({
   }, [loadDeadlines]);
 
   useSocketEvent("deadline:updated", loadDeadlines);
+  useSocketEvent("baseline:frozen", loadDeadlines);
+  useSocketEvent("baseline:unfrozen", loadDeadlines);
   useSocketEvent("enrollment:submitted_for_review", loadDeadlines);
   useSocketEvent("enrollment:approved", loadDeadlines);
   useSocketEvent("grade_report:submitted", loadDeadlines);

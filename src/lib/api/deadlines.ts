@@ -21,7 +21,8 @@ export type DeadlineLockReason =
   | "APPEAL_PENDING"
   | "DISCONTINUED"
   | "ACADEMIC_SHIFT_IN_PROGRESS"
-  | "SHIFT_REQUEST_PENDING";
+  | "SHIFT_REQUEST_PENDING"
+  | "BASELINE_PENDING";
 
 export interface DeadlineLockInfo {
   reason: DeadlineLockReason;
