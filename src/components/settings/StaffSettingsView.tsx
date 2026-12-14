@@ -36,6 +36,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { AcademicTermPolicyCard } from "@/components/settings/AcademicTermPolicyCard";
 import { SubmissionDeadlinesCard } from "@/components/deadlines/SubmissionDeadlinesCard";
 import { ChangePasswordDrawer, formatPasswordChangedText } from "@/components/settings/ChangePasswordDrawer";
+import { ConfirmDisableSettingDialog } from "@/components/settings/ConfirmDisableSettingDialog";
 import { ContactVerificationDialog } from "@/components/settings/ContactVerificationDialog";
 import { DeactivateAccountDrawer } from "@/components/settings/DeactivateAccountDrawer";
 import { TWO_FACTOR_METHOD_LABELS, TwoFactorDialog } from "@/components/settings/TwoFactorDialog";
@@ -89,6 +90,29 @@ const SHADOW_MD = "0 14px 32px -14px rgba(20,33,58,0.18)";
 
 type Tone = "neutral" | "warn" | "danger";
 type NotificationKey = "emailNotifs" | "forumDigest";
+type StaffSettingKey = NotificationKey | "twoFactor";
+
+const STAFF_DISABLE_META: Record<
+  StaffSettingKey,
+  { label: string; description: string; tone: "warning" | "destructive" }
+> = {
+  emailNotifs: {
+    label: "Email notifications",
+    description: "You will stop receiving email notifications for important review alerts, updates, and activity.",
+    tone: "warning",
+  },
+  forumDigest: {
+    label: "Forum activity & digest",
+    description: "You will stop receiving notifications for replies and weekly highlights from the community forum.",
+    tone: "warning",
+  },
+  twoFactor: {
+    label: "Two-factor authentication",
+    description:
+      "Disabling two-factor authentication removes the extra verification step when signing in and clears your active 2FA method. This reduces your account security.",
+    tone: "destructive",
+  },
+};
 
 const DEFAULT_SETTINGS: UserSettings = {
   emailNotifs: true,
@@ -468,6 +492,12 @@ export function StaffSettingsView({ staffRole }: { staffRole: StaffSettingsRole 
   const [twoFactorOpen, setTwoFactorOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [pendingDisable, setPendingDisable] = useState<{
+    key: StaffSettingKey;
+    label: string;
+    description: string;
+    tone: "warning" | "destructive";
+  } | null>(null);
 
   // Email verification dialog state
   const [contactVerifyOpen, setContactVerifyOpen] = useState(false);
@@ -519,11 +549,8 @@ export function StaffSettingsView({ staffRole }: { staffRole: StaffSettingsRole 
     }
   });
 
-  const handleNotificationToggle = async (key: NotificationKey, label: string) => {
-    if (loading || savingKeys[key]) return;
-
+  const applyNotificationToggle = async (key: NotificationKey, label: string, nextValue: boolean) => {
     const previousValue = toggles[key];
-    const nextValue = !previousValue;
 
     setToggles((prev) => ({ ...prev, [key]: nextValue }));
     setSavingKeys((prev) => ({ ...prev, [key]: true }));
@@ -540,14 +567,19 @@ export function StaffSettingsView({ staffRole }: { staffRole: StaffSettingsRole 
     }
   };
 
-  const handleTwoFactorToggle = async () => {
-    if (loading || savingKeys.twoFactor) return;
+  const handleNotificationToggle = async (key: NotificationKey, label: string) => {
+    if (loading || savingKeys[key]) return;
 
-    if (!toggles.twoFactor) {
-      setTwoFactorOpen(true);
+    if (toggles[key]) {
+      const meta = STAFF_DISABLE_META[key];
+      setPendingDisable({ key, label: meta.label, description: meta.description, tone: meta.tone });
       return;
     }
 
+    await applyNotificationToggle(key, label, true);
+  };
+
+  const executeDisableTwoFactor = async () => {
     const prevTwoFactor = toggles.twoFactor;
     const prevMethod = toggles.twoFactorMethod;
 
@@ -564,6 +596,28 @@ export function StaffSettingsView({ staffRole }: { staffRole: StaffSettingsRole 
     } finally {
       setSavingKeys((prev) => ({ ...prev, twoFactor: false }));
     }
+  };
+
+  const handleTwoFactorToggle = async () => {
+    if (loading || savingKeys.twoFactor) return;
+
+    if (!toggles.twoFactor) {
+      setTwoFactorOpen(true);
+      return;
+    }
+
+    const meta = STAFF_DISABLE_META.twoFactor;
+    setPendingDisable({ key: "twoFactor", label: meta.label, description: meta.description, tone: meta.tone });
+  };
+
+  const handleConfirmDisable = async () => {
+    if (!pendingDisable) return;
+    if (pendingDisable.key === "twoFactor") {
+      await executeDisableTwoFactor();
+    } else {
+      await applyNotificationToggle(pendingDisable.key, pendingDisable.label, false);
+    }
+    setPendingDisable(null);
   };
 
   const handleSendEmailVerification = async () => {
@@ -935,6 +989,18 @@ export function StaffSettingsView({ staffRole }: { staffRole: StaffSettingsRole 
         onDeactivated={async () => {
           await logout();
         }}
+      />
+
+      <ConfirmDisableSettingDialog
+        open={Boolean(pendingDisable)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDisable(null);
+        }}
+        settingLabel={pendingDisable?.label ?? ""}
+        description={pendingDisable?.description ?? ""}
+        tone={pendingDisable?.tone ?? "warning"}
+        loading={Boolean(pendingDisable && savingKeys[pendingDisable.key])}
+        onConfirm={handleConfirmDisable}
       />
     </div>
   );

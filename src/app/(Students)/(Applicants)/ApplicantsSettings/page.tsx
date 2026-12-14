@@ -3,6 +3,7 @@
 import { Bell, ChevronRight, Eye, FileClock, KeyRound, Mail, MessageSquare, ShieldCheck, UserX } from "lucide-react";
 import type React from "react";
 import { type ReactNode, useState } from "react";
+import { ConfirmDisableSettingDialog } from "@/components/settings/ConfirmDisableSettingDialog";
 import { PageHeader } from "../../../../components/PageHeader";
 import {
   BAD,
@@ -234,6 +235,38 @@ interface Toggles {
   publicProfile: boolean;
 }
 
+const TOGGLE_DISABLE_META: Record<
+  keyof Toggles,
+  { label: string; description: string; tone: "warning" | "destructive" }
+> = {
+  emailNotifs: {
+    label: "Email notifications",
+    description: "You will stop receiving email updates about your application status and requirements.",
+    tone: "warning",
+  },
+  smsNotifs: {
+    label: "SMS notifications",
+    description: "You will stop receiving text messages for time-sensitive reminders.",
+    tone: "warning",
+  },
+  forumDigest: {
+    label: "Weekly forum digest",
+    description: "You will stop receiving summary emails of top forum posts.",
+    tone: "warning",
+  },
+  twoFactor: {
+    label: "Two-factor authentication",
+    description:
+      "Disabling two-factor authentication removes the extra verification step when signing in. This reduces your account security.",
+    tone: "destructive",
+  },
+  publicProfile: {
+    label: "Public profile",
+    description: "Other applicants will no longer be able to view your forum activity and bio.",
+    tone: "warning",
+  },
+};
+
 const actionBtnStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -270,8 +303,17 @@ export default function SettingsPage() {
     twoFactor: false,
     publicProfile: true,
   });
+  const [pendingDisableKey, setPendingDisableKey] = useState<keyof Toggles | null>(null);
 
-  const flip = (key: keyof Toggles) => setToggles((t) => ({ ...t, [key]: !t[key] }));
+  const flip = (key: keyof Toggles) => {
+    if (toggles[key]) {
+      setPendingDisableKey(key);
+      return;
+    }
+    setToggles((t) => ({ ...t, [key]: true }));
+  };
+
+  const pendingMeta = pendingDisableKey ? TOGGLE_DISABLE_META[pendingDisableKey] : null;
 
   return (
     <div style={{ height: "100vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
@@ -367,6 +409,21 @@ export default function SettingsPage() {
           </SettingsSection>
         </div>
       </div>
+
+      <ConfirmDisableSettingDialog
+        open={Boolean(pendingDisableKey)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDisableKey(null);
+        }}
+        settingLabel={pendingMeta?.label ?? ""}
+        description={pendingMeta?.description ?? ""}
+        tone={pendingMeta?.tone ?? "warning"}
+        onConfirm={() => {
+          if (!pendingDisableKey) return;
+          setToggles((t) => ({ ...t, [pendingDisableKey]: false }));
+          setPendingDisableKey(null);
+        }}
+      />
     </div>
   );
 }

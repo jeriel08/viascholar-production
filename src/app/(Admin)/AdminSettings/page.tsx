@@ -19,6 +19,7 @@ import {
   WHITE,
 } from "@/components/Adminshared";
 import { PageHeader } from "@/components/PageHeader";
+import { ConfirmDisableSettingDialog } from "@/components/settings/ConfirmDisableSettingDialog";
 
 // ============================================================
 // Page-local design tokens
@@ -230,6 +231,40 @@ interface Toggles {
   auditLog: boolean;
 }
 
+const TOGGLE_DISABLE_META: Record<
+  keyof Toggles,
+  { label: string; description: string; tone: "warning" | "destructive" }
+> = {
+  systemAlerts: {
+    label: "System alerts",
+    description:
+      "You will stop receiving notifications for critical system events such as scholar terminations and flagged accounts.",
+    tone: "destructive",
+  },
+  weeklyOrgDigest: {
+    label: "Weekly organization digest",
+    description: "You will stop receiving weekly summary emails of pipeline and scholar activity across the organization.",
+    tone: "warning",
+  },
+  emailNotifs: {
+    label: "Email notifications",
+    description: "You will stop receiving general account email notifications.",
+    tone: "warning",
+  },
+  twoFactor: {
+    label: "Two-factor authentication",
+    description:
+      "Disabling two-factor authentication removes the extra verification step for your admin account. This significantly reduces account security.",
+    tone: "destructive",
+  },
+  auditLog: {
+    label: "Audit log",
+    description:
+      "Turning off the audit log stops tracking actions taken by coordinators and staff, reducing administrative accountability and traceability.",
+    tone: "destructive",
+  },
+};
+
 const actionBtnStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -266,8 +301,17 @@ export default function AdminSettingsPage() {
     twoFactor: true,
     auditLog: true,
   });
+  const [pendingDisableKey, setPendingDisableKey] = useState<keyof Toggles | null>(null);
 
-  const flip = (key: keyof Toggles) => setToggles((t) => ({ ...t, [key]: !t[key] }));
+  const flip = (key: keyof Toggles) => {
+    if (toggles[key]) {
+      setPendingDisableKey(key);
+      return;
+    }
+    setToggles((t) => ({ ...t, [key]: true }));
+  };
+
+  const pendingMeta = pendingDisableKey ? TOGGLE_DISABLE_META[pendingDisableKey] : null;
 
   return (
     <div style={{ height: "100vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
@@ -371,6 +415,21 @@ export default function AdminSettingsPage() {
           </SettingsSection>
         </div>
       </div>
+
+      <ConfirmDisableSettingDialog
+        open={Boolean(pendingDisableKey)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDisableKey(null);
+        }}
+        settingLabel={pendingMeta?.label ?? ""}
+        description={pendingMeta?.description ?? ""}
+        tone={pendingMeta?.tone ?? "warning"}
+        onConfirm={() => {
+          if (!pendingDisableKey) return;
+          setToggles((t) => ({ ...t, [pendingDisableKey]: false }));
+          setPendingDisableKey(null);
+        }}
+      />
     </div>
   );
 }

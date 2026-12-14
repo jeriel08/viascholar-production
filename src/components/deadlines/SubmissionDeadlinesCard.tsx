@@ -4,6 +4,7 @@ import { CalendarClock, Edit2, Plus, Power, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDisableSettingDialog } from "@/components/settings/ConfirmDisableSettingDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,6 +30,7 @@ export function SubmissionDeadlinesCard({ canEdit = true, className = "" }: Subm
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SubmissionDeadline | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [pendingPause, setPendingPause] = useState<SubmissionDeadline | null>(null);
 
   const loadDeadlines = useCallback(async () => {
     try {
@@ -182,7 +184,13 @@ export function SubmissionDeadlinesCard({ canEdit = true, className = "" }: Subm
                           size="icon-sm"
                           disabled={busyId === d.deadline_id}
                           title={d.is_active ? "Pause deadline" : "Activate deadline"}
-                          onClick={() => handleToggleActive(d)}
+                          onClick={() => {
+                            if (d.is_active) {
+                              setPendingPause(d);
+                            } else {
+                              void handleToggleActive(d);
+                            }
+                          }}
                           className="text-muted-foreground hover:text-navy"
                         >
                           <Power className="size-3.5" />
@@ -227,6 +235,31 @@ export function SubmissionDeadlinesCard({ canEdit = true, className = "" }: Subm
         onOpenChange={setDialogOpen}
         editingDeadline={editing}
         onSaved={loadDeadlines}
+      />
+
+      <ConfirmDisableSettingDialog
+        open={Boolean(pendingPause)}
+        onOpenChange={(open) => {
+          if (!open) setPendingPause(null);
+        }}
+        settingLabel={
+          pendingPause?.requirement_type === "GRADES" ? "Term Grades (CCG)" : "Enrollment (COR & SOA)"
+        }
+        title="Pause this submission deadline?"
+        confirmLabel="Pause Deadline"
+        cancelLabel="Keep Active"
+        tone="warning"
+        description={
+          pendingPause
+            ? `Pausing this ${pendingPause.requirement_type === "GRADES" ? "Term Grades (CCG)" : "Enrollment (COR & SOA)"} deadline turns it off for ${pendingPause.school?.school_name || "All Schools"} (A.Y. ${pendingPause.academic_year} · ${pendingPause.semester}) until you activate it again.`
+            : ""
+        }
+        loading={pendingPause !== null && busyId === pendingPause.deadline_id}
+        onConfirm={async () => {
+          if (!pendingPause) return;
+          await handleToggleActive(pendingPause);
+          setPendingPause(null);
+        }}
       />
     </>
   );

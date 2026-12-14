@@ -19,6 +19,7 @@ import Image from "next/image";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { ChangePasswordDrawer } from "@/components/settings/ChangePasswordDrawer";
+import { ConfirmDisableSettingDialog } from "@/components/settings/ConfirmDisableSettingDialog";
 import { DeactivateAccountDrawer } from "@/components/settings/DeactivateAccountDrawer";
 import { useToast } from "@/components/ToastContext";
 import { Button } from "@/components/ui/button";
@@ -219,6 +220,40 @@ function formatPasswordChangedDesc(passwordChangedAt: string | null): string {
 }
 
 type NotificationKey = "emailNotifs" | "smsNotifs" | "forumDigest" | "publicProfile";
+type ScholarSettingKey = NotificationKey | "twoFactor";
+
+const SCHOLAR_DISABLE_COPY: Record<
+  ScholarSettingKey,
+  { label: string; description: string; tone: "warning" | "destructive" }
+> = {
+  emailNotifs: {
+    label: "Email notifications",
+    description: "You will stop receiving email updates about your application stages, documents, contracts, and grades.",
+    tone: "warning",
+  },
+  smsNotifs: {
+    label: "SMS notifications",
+    description: "You will stop receiving SMS alerts for time-sensitive scholarship reminders.",
+    tone: "warning",
+  },
+  forumDigest: {
+    label: "Forum activity & digest",
+    description:
+      "You will stop receiving notifications when someone replies to your forum posts or sends weekly highlights.",
+    tone: "warning",
+  },
+  publicProfile: {
+    label: "Public profile",
+    description: "Other scholars will no longer be able to view your public profile, bio, and forum activity.",
+    tone: "warning",
+  },
+  twoFactor: {
+    label: "Two-factor authentication",
+    description:
+      "Disabling two-factor authentication removes the extra verification step when signing in and clears your active 2FA method. This reduces your account security.",
+    tone: "destructive",
+  },
+};
 
 export default function Settings() {
   const { showToast } = useToast();
@@ -253,6 +288,12 @@ export default function Settings() {
   // Change password & deactivate account drawer state
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [pendingDisable, setPendingDisable] = useState<{
+    key: ScholarSettingKey;
+    label: string;
+    description: string;
+    tone: "warning" | "destructive";
+  } | null>(null);
 
   const fetchSettings = useCallback(async () => {
     setLoading(true);
@@ -281,16 +322,8 @@ export default function Settings() {
     void fetchSettings();
   }, [fetchSettings]);
 
-  const handleNotificationToggle = async (key: NotificationKey, label: string) => {
-    if (loading || savingKeys[key]) return;
-
-    if (key === "smsNotifs" && !toggles.smsNotifs && (!phoneNumber || !toggles.phoneVerified)) {
-      showToast("Please verify your phone number first before enabling SMS notifications.", "error");
-      return;
-    }
-
+  const applyNotificationToggle = async (key: NotificationKey, label: string, nextValue: boolean) => {
     const previousValue = toggles[key];
-    const nextValue = !previousValue;
 
     setToggles((prev) => ({ ...prev, [key]: nextValue }));
     setSavingKeys((prev) => ({ ...prev, [key]: true }));
@@ -308,6 +341,23 @@ export default function Settings() {
     }
   };
 
+  const handleNotificationToggle = async (key: NotificationKey, label: string) => {
+    if (loading || savingKeys[key]) return;
+
+    if (toggles[key]) {
+      const meta = SCHOLAR_DISABLE_COPY[key];
+      setPendingDisable({ key, label: meta.label, description: meta.description, tone: meta.tone });
+      return;
+    }
+
+    if (key === "smsNotifs" && (!phoneNumber || !toggles.phoneVerified)) {
+      showToast("Please verify your phone number first before enabling SMS notifications.", "error");
+      return;
+    }
+
+    await applyNotificationToggle(key, label, true);
+  };
+
   const openTwoFactorDialog = (initialMethod?: TwoFactorMethod) => {
     setSelectedMethod(initialMethod ?? toggles.twoFactorMethod ?? "EMAIL_OTP");
     setSetupData(null);
@@ -317,14 +367,7 @@ export default function Settings() {
     setTwoFactorOpen(true);
   };
 
-  const handleTwoFactorToggle = async () => {
-    if (loading || savingKeys.twoFactor) return;
-
-    if (!toggles.twoFactor) {
-      openTwoFactorDialog();
-      return;
-    }
-
+  const executeDisableTwoFactor = async () => {
     const prevTwoFactor = toggles.twoFactor;
     const prevMethod = toggles.twoFactorMethod;
 
@@ -350,6 +393,28 @@ export default function Settings() {
     } finally {
       setSavingKeys((prev) => ({ ...prev, twoFactor: false }));
     }
+  };
+
+  const handleTwoFactorToggle = async () => {
+    if (loading || savingKeys.twoFactor) return;
+
+    if (!toggles.twoFactor) {
+      openTwoFactorDialog();
+      return;
+    }
+
+    const meta = SCHOLAR_DISABLE_COPY.twoFactor;
+    setPendingDisable({ key: "twoFactor", label: meta.label, description: meta.description, tone: meta.tone });
+  };
+
+  const handleConfirmDisable = async () => {
+    if (!pendingDisable) return;
+    if (pendingDisable.key === "twoFactor") {
+      await executeDisableTwoFactor();
+    } else {
+      await applyNotificationToggle(pendingDisable.key, pendingDisable.label, false);
+    }
+    setPendingDisable(null);
   };
 
   const handleStartTwoFactorSetup = async (methodToStart: TwoFactorMethod = selectedMethod) => {
@@ -1211,6 +1276,19 @@ export default function Settings() {
           await logout();
         }}
         onSuccessToast={(msg) => showToast(msg, "success")}
+      />
+
+      {/* ---------------- Confirm Disable Setting Dialog ---------------- */}
+      <ConfirmDisableSettingDialog
+        open={Boolean(pendingDisable)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDisable(null);
+        }}
+        settingLabel={pendingDisable?.label ?? ""}
+        description={pendingDisable?.description ?? ""}
+        tone={pendingDisable?.tone ?? "warning"}
+        loading={Boolean(pendingDisable && savingKeys[pendingDisable.key])}
+        onConfirm={handleConfirmDisable}
       />
     </div>
   );

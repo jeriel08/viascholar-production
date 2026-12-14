@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { useSocketEvent } from "@/contexts/SocketContext";
 import { ApiError } from "@/lib/api";
 import { type AcademicTermSettings, getAcademicTermSettings, updateAcademicTermSettings } from "@/lib/api/settings";
+import { ConfirmDisableSettingDialog } from "./ConfirmDisableSettingDialog";
 import { TemporaryTermOverrideDrawer } from "./TemporaryTermOverrideDrawer";
 
 const MONTH_OPTIONS = [
@@ -42,6 +43,7 @@ export function AcademicTermPolicyCard({ canEdit = true, className = "" }: Acade
 
   const [rolloverMonth, setRolloverMonth] = useState("7");
   const [overrideDrawerOpen, setOverrideDrawerOpen] = useState(false);
+  const [confirmDisableStrictOpen, setConfirmDisableStrictOpen] = useState(false);
   const [formError, setFormError] = useState("");
 
   const syncFromServer = useCallback((data: AcademicTermSettings) => {
@@ -92,6 +94,15 @@ export function AcademicTermPolicyCard({ canEdit = true, className = "" }: Acade
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleStrictSwitchChange(nextValue: boolean) {
+    if (!canEdit || saving) return;
+    if (!nextValue) {
+      setConfirmDisableStrictOpen(true);
+      return;
+    }
+    void handleToggleStrictMode(true);
   }
 
   async function handleSaveRollover(nextMonthStr: string) {
@@ -222,7 +233,7 @@ export function AcademicTermPolicyCard({ canEdit = true, className = "" }: Acade
                 <Switch
                   checked={strictOn}
                   disabled={!canEdit || saving}
-                  onCheckedChange={handleToggleStrictMode}
+                  onCheckedChange={handleStrictSwitchChange}
                   aria-label="Toggle Strict Active Academic Year Policy"
                 />
               </div>
@@ -316,6 +327,19 @@ export function AcademicTermPolicyCard({ canEdit = true, className = "" }: Acade
                 onSaved={syncFromServer}
               />
             )}
+
+            <ConfirmDisableSettingDialog
+              open={confirmDisableStrictOpen}
+              onOpenChange={setConfirmDisableStrictOpen}
+              settingLabel="Strict Active Academic Year Policy"
+              tone="destructive"
+              description="Turning this off switches the system into Multi-Year Testing Mode and stops blocking scholars from uploading outdated COR or Assessment forms from past academic years. Only turn this off intentionally for testing or demos."
+              loading={saving}
+              onConfirm={async () => {
+                await handleToggleStrictMode(false);
+                setConfirmDisableStrictOpen(false);
+              }}
+            />
           </>
         )}
       </CardContent>
