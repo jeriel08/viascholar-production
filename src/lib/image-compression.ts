@@ -43,6 +43,7 @@ export async function compressDocumentImage(file: File, options: CompressionOpti
     return file;
   }
 
+  const isWebp = file.type.toLowerCase() === "image/webp";
   const maxDimension = options.maxDimension ?? 2200;
   const quality = options.quality ?? 0.88;
   const minSizeThreshold = options.minSizeThreshold ?? 1024 * 1024; // 1 MB
@@ -61,7 +62,8 @@ export async function compressDocumentImage(file: File, options: CompressionOpti
     const origHeight = img.naturalHeight || img.height;
 
     // If already small in file size and within reasonable dimensions, do not touch
-    if (file.size <= minSizeThreshold && origWidth <= maxDimension && origHeight <= maxDimension) {
+    // (always convert WebP to JPEG because backend pdf-lib merging only embeds JPG/PNG/PDF)
+    if (!isWebp && file.size <= minSizeThreshold && origWidth <= maxDimension && origHeight <= maxDimension) {
       URL.revokeObjectURL(objectUrl);
       return file;
     }
@@ -136,8 +138,8 @@ export async function compressDocumentImage(file: File, options: CompressionOpti
       }
     }
 
-    // If compressed output is somehow larger than original, keep original
-    if (blob.size >= file.size) {
+    // If compressed output is somehow larger than original, keep original (except WebP -> JPEG conversions)
+    if (!isWebp && blob.size >= file.size) {
       return file;
     }
 

@@ -1,7 +1,13 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, FileText, Loader2, RefreshCw, Sparkles, UploadCloud, X } from "lucide-react";
-import { useCallback, useState } from "react";
+import { AlertTriangle, CheckCircle2, Eye, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { useState } from "react";
+import {
+  createDefaultPageSlots,
+  DocumentPageSlots,
+  getOrderedSlotFiles,
+  type PageSlot,
+} from "@/components/documents/DocumentPageSlots";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,8 +19,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type ScholarProspectus, uploadProspectus } from "@/lib/api/baseline";
 import { timeExtraction } from "@/lib/extraction-timer";
+import { ProspectusDocumentViewerDialog } from "./ProspectusDocumentViewerDialog";
 
 interface Step2ProspectusUploadProps {
   existingProspectus?: ScholarProspectus | null;
@@ -23,37 +31,19 @@ interface Step2ProspectusUploadProps {
 }
 
 export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }: Step2ProspectusUploadProps) {
-  const [files, setFiles] = useState<File[]>([]);
+  const [slots, setSlots] = useState<PageSlot[]>(() => createDefaultPageSlots());
   const [uploading, setUploading] = useState(false);
   const [proceeding, setProceeding] = useState(false);
   const [showReplaceAlert, setShowReplaceAlert] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [extractedResult, setExtractedResult] = useState<ScholarProspectus | null>(existingProspectus || null);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const selected = Array.from(e.target.files);
-      setFiles(selected);
-      setError(null);
-    }
-  };
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    if (e.dataTransfer.files) {
-      const dropped = Array.from(e.dataTransfer.files);
-      setFiles(dropped);
-      setError(null);
-    }
-  }, []);
-
-  const handleRemoveFile = (index: number) => {
-    setFiles(files.filter((_, i) => i !== index));
-  };
+  const orderedFiles = getOrderedSlotFiles(slots);
 
   const handleUpload = async () => {
-    if (files.length === 0) {
-      setError("Please select at least one prospectus document file.");
+    if (orderedFiles.length === 0) {
+      setError("Please attach at least one prospectus document file.");
       return;
     }
 
@@ -61,13 +51,13 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
       setUploading(true);
       setError(null);
       const formData = new FormData();
-      for (const f of files) {
+      for (const f of orderedFiles) {
         formData.append("files", f);
       }
 
       const res = await timeExtraction("Prospectus", () => uploadProspectus(formData), {
-        files,
-        fileName: files.map((f) => f.name).join(", "),
+        files: orderedFiles,
+        fileName: orderedFiles.map((f) => f.name).join(", "),
       });
       setExtractedResult(res.prospectus);
     } catch (err: unknown) {
@@ -81,7 +71,7 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
 
   const handleConfirmReplace = () => {
     setExtractedResult(null);
-    setFiles([]);
+    setSlots(createDefaultPageSlots());
     setError(null);
     setShowReplaceAlert(false);
   };
@@ -100,6 +90,7 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
 
   const subjects = extractedResult?.subjects || [];
   const creditedCount = subjects.filter((s) => s.status === "CREDITED" || s.status === "PASSED").length;
+  const uploadedDoc = extractedResult?.document;
 
   return (
     <div className="space-y-6">
@@ -107,37 +98,63 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
         <h2 className="text-lg font-bold text-navy tracking-tight">Upload Your Curriculum Prospectus</h2>
         <p className="text-xs text-muted-foreground mt-0.5">
           Upload your official university curriculum evaluation sheet, portal program checklist, or catalog brochure
-          with your credited subjects and grades included. The system will automatically scan and record your degree
-          requirements and credited grades for progress tracking.
+          with your credited subjects and grades included. Attach separate page scans (such as CamScanner photos) in
+          numbered page slots or upload a single combined PDF.
         </p>
       </div>
 
-      {/* When prospectus has already been extracted, hide the dropzone to prevent accidental overwrite */}
+      {/* When prospectus has already been extracted, hide the dropzones to prevent accidental overwrite */}
       {extractedResult ? (
         <div className="space-y-4 animate-in fade-in duration-200">
           <div className="rounded-2xl border border-good/25 bg-good-bg/30 p-5 sm:p-6 space-y-4 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-good/15 pb-4">
-              <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between gap-3 border-b border-good/15 pb-4">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <div className="size-11 rounded-xl bg-good-bg text-good flex items-center justify-center shrink-0 shadow-2xs">
                   <CheckCircle2 className="size-6 text-good" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-xs font-bold text-good block">Curriculum Prospectus Uploaded</span>
-                  <p className="text-sm font-bold text-navy mt-0.5">{extractedResult.course_name}</p>
+                  <p className="text-sm font-bold text-navy mt-0.5 truncate">{extractedResult.course_name}</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 self-start sm:self-auto">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowReplaceAlert(true)}
-                  className="h-8.5 px-3 rounded-xl border-line text-navy hover:text-bad hover:border-bad/40 hover:bg-bad-bg/40 font-semibold text-xs gap-1.5 transition-all shadow-2xs cursor-pointer"
-                >
-                  <RefreshCw className="size-3.5" />
-                  <span>Replace Prospectus</span>
-                </Button>
+              <div className="flex shrink-0 items-center gap-1.5 ml-auto">
+                {uploadedDoc?.file_url && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label="Preview Document"
+                        onClick={() => setViewerOpen(true)}
+                        className="size-9 rounded-xl border-line bg-white text-navy hover:bg-tint transition-all shadow-2xs cursor-pointer"
+                      >
+                        <Eye className="size-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" sideOffset={6}>
+                      Preview Document
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Replace Prospectus"
+                      onClick={() => setShowReplaceAlert(true)}
+                      className="size-9 rounded-xl border-line bg-white text-navy hover:text-bad hover:border-bad/40 hover:bg-bad-bg/40 transition-all shadow-2xs cursor-pointer"
+                    >
+                      <RefreshCw className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={6}>
+                    Replace Prospectus
+                  </TooltipContent>
+                </Tooltip>
               </div>
             </div>
 
@@ -168,67 +185,13 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
           </div>
         </div>
       ) : (
-        /* File Upload Dropzone (only displayed when no prospectus is active) */
-        // biome-ignore lint/a11y/noStaticElementInteractions: file dropzone requires onDragOver and onDrop handlers
-        <div
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={handleDrop}
-          className={`relative flex flex-col items-center justify-center p-6 sm:p-8 rounded-2xl border-2 border-dashed transition-all ${
-            files.length > 0
-              ? "border-amber bg-amber-bg/20"
-              : "border-border bg-card hover:border-amber/60 hover:bg-amber-bg/10"
-          }`}
-        >
-          <input
-            id="prospectus-file-input"
-            type="file"
-            multiple
-            accept=".pdf,.jpg,.jpeg,.png,.webp"
-            onChange={handleFileChange}
-            className="sr-only"
-          />
-
-          <div className="flex size-12 items-center justify-center rounded-2xl bg-white border border-border text-navy shadow-2xs mb-3">
-            <UploadCloud className="size-6 text-amber" />
-          </div>
-
-          <label
-            htmlFor="prospectus-file-input"
-            className="text-xs sm:text-sm font-bold text-navy hover:underline cursor-pointer"
-          >
-            Click to browse files <span className="font-normal text-muted-foreground">or drag and drop</span>
-          </label>
-          <p className="text-[11px] text-muted-foreground mt-1 text-center">
-            Supports multi-page PDF documents, JPG, PNG or WEBP scans up to 10MB
-          </p>
-
-          {files.length > 0 && (
-            <div className="w-full mt-4 space-y-2 pt-3 border-t border-border">
-              <span className="text-[11px] font-bold text-navy uppercase tracking-wider">Selected Files:</span>
-              <div className="space-y-1.5">
-                {files.map((file, idx) => (
-                  <div
-                    key={`${file.name}-${file.lastModified}-${file.size}`}
-                    className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-white text-xs shadow-2xs"
-                  >
-                    <div className="flex items-center gap-2 truncate">
-                      <FileText className="size-4 text-amber shrink-0" />
-                      <span className="font-semibold text-navy truncate">{file.name}</span>
-                      <span className="text-muted-foreground text-[11px]">({(file.size / 1024).toFixed(1)} KB)</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveFile(idx)}
-                      className="p-1 text-muted-foreground hover:text-bad rounded-md cursor-pointer"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <DocumentPageSlots
+          variant="prospectus"
+          slots={slots}
+          onChange={setSlots}
+          disabled={uploading}
+          onError={(msg) => setError(msg || null)}
+        />
       )}
 
       {error && (
@@ -236,7 +199,7 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
       )}
 
       {/* Actions */}
-      <div className="flex items-center justify-between pt-3 border-t border-border">
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-3 border-t border-border">
         <Button
           type="button"
           variant="outline"
@@ -247,7 +210,7 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
           ← Back to School
         </Button>
 
-        {files.length > 0 && !extractedResult ? (
+        {orderedFiles.length > 0 && !extractedResult ? (
           <Button
             type="button"
             disabled={uploading}
@@ -260,7 +223,7 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
               </>
             ) : (
               <>
-                <Sparkles className="size-4 mr-2 text-amber" /> Extract & Ingest Curriculum
+                <Sparkles className="size-4 mr-2 text-amber" /> Extract &amp; Ingest Curriculum
               </>
             )}
           </Button>
@@ -311,6 +274,21 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {uploadedDoc?.file_url && (
+        <ProspectusDocumentViewerDialog
+          open={viewerOpen}
+          onOpenChange={setViewerOpen}
+          document={{
+            file_url: uploadedDoc.file_url,
+            file_name: uploadedDoc.file_name,
+            file_type: uploadedDoc.file_type,
+            uploaded_at: uploadedDoc.uploaded_at,
+            status: uploadedDoc.status,
+            title: "Uploaded Curriculum Prospectus",
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -167,23 +167,11 @@ export function getWizardSteps(yearLevel: number = 1): Array<{ step: WizardStep;
   ];
 }
 
-const ALLOWED_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "pdf"];
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-export const MAX_DOCUMENT_PAGES = 10;
-
-export function validateChosenFiles(files: File[]): string | null {
-  for (const f of files) {
-    const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
-    const mimeOk = /^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(f.type);
-    if (!ALLOWED_EXTENSIONS.includes(ext) && !mimeOk) {
-      return `File "${f.name}" is not supported. Allowed formats: JPG, PNG, WEBP, PDF.`;
-    }
-    if (f.size > MAX_FILE_BYTES) {
-      return `File "${f.name}" exceeds the 10MB size limit.`;
-    }
-  }
-  return null;
-}
+export {
+  MAX_DOCUMENT_PAGES,
+  MAX_FILE_BYTES,
+  validateChosenFiles,
+} from "@/components/documents/DocumentPageSlots";
 
 // Validates the step-1 form, mapping the first Zod issue per field.
 export function parseApplicationForm(values: Record<string, string>): {

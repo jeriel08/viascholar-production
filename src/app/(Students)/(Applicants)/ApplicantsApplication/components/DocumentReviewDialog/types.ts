@@ -65,15 +65,17 @@ export interface ConfirmedDataShape {
   grade_items?: ExtractedGradeRaw[] | null;
 }
 
-export function generatePreviewPageUrls(url: string, fileType?: string | null): string[] {
+export function generatePreviewPageUrls(url: string, fileType?: string | null, maxPages = 10): string[] {
   if (!url) return [];
   const isPdf = fileType === "pdf" || /\.pdf($|\?)/i.test(url);
   if (!isPdf) return [url];
 
   if (url.includes("/image/upload/")) {
     const cleanUrl = url.replace(/\.pdf(\?.*)?$/i, ".jpg");
-    // Generate potential page URLs for pages 1 to 4
-    return [1, 2, 3, 4].map((page) => cleanUrl.replace("/image/upload/", `/image/upload/pg_${page}/`));
+    // Generate potential page URLs for pages 1 to maxPages
+    return Array.from({ length: maxPages }, (_, idx) =>
+      cleanUrl.replace("/image/upload/", `/image/upload/pg_${idx + 1}/`),
+    );
   }
 
   return [url];

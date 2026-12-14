@@ -430,7 +430,7 @@ export function ProspectusDocumentViewerDialog({
 
         {/* Footer Page Indicator Tabs */}
         {hasMultiplePages && (
-          <div className="px-6 py-2.5 border-t border-line bg-white flex items-center justify-center gap-2 shrink-0">
+          <div className="px-6 py-2.5 border-t border-line bg-white flex flex-wrap items-center justify-center gap-2 shrink-0">
             <span className="text-xs text-muted-foreground mr-1.5 font-medium">
               Page {activePageIndex + 1} of {validUrls.length}:
             </span>
