@@ -1,7 +1,8 @@
 "use client";
 
-import { FileUp, Loader2, Sparkles } from "lucide-react";
+import { AlertTriangle, FileUp, Loader2, Sparkles } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
   createDefaultPageSlots,
   DocumentPageSlots,
@@ -24,9 +25,17 @@ interface UploadProspectusModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
+  isReplacing?: boolean;
+  isUnderReview?: boolean;
 }
 
-export function UploadProspectusModal({ open, onOpenChange, onSuccess }: UploadProspectusModalProps) {
+export function UploadProspectusModal({
+  open,
+  onOpenChange,
+  onSuccess,
+  isReplacing = false,
+  isUnderReview = false,
+}: UploadProspectusModalProps) {
   const [slots, setSlots] = useState<PageSlot[]>(() => createDefaultPageSlots());
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +70,11 @@ export function UploadProspectusModal({ open, onOpenChange, onSuccess }: UploadP
         files: orderedFiles,
         fileName: orderedFiles.map((f) => f.name).join(", "),
       });
+      toast.success(
+        isReplacing
+          ? "Curriculum prospectus replaced and updated successfully."
+          : "Curriculum prospectus uploaded and extracted successfully.",
+      );
       onSuccess();
       setSlots(createDefaultPageSlots());
       onOpenChange(false);
@@ -81,7 +95,7 @@ export function UploadProspectusModal({ open, onOpenChange, onSuccess }: UploadP
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-tint text-navy">
               <FileUp className="size-5" />
             </span>
-            Upload Curriculum Prospectus
+            {isReplacing ? "Replace Curriculum Prospectus" : "Upload Curriculum Prospectus"}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             Upload your university program evaluation checklist or portal prospectus PDF. Add multiple page slots if
@@ -90,6 +104,22 @@ export function UploadProspectusModal({ open, onOpenChange, onSuccess }: UploadP
         </DialogHeader>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+          {isReplacing && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-950">
+              <AlertTriangle className="size-4 shrink-0 text-amber-700 mt-0.5" />
+              <div className="space-y-0.5 leading-relaxed">
+                <p className="font-bold">Replacing Existing Prospectus</p>
+                <p className="text-[11px] text-amber-900">
+                  Uploading a new file will replace your previously uploaded prospectus and overwrite the previously
+                  extracted courses.
+                  {isUnderReview
+                    ? " Your baseline will remain under Coordinator review — no shift or transfer request is needed."
+                    : ""}
+                </p>
+              </div>
+            </div>
+          )}
+
           <DocumentPageSlots
             variant="prospectus"
             slots={slots}
@@ -141,7 +171,7 @@ export function UploadProspectusModal({ open, onOpenChange, onSuccess }: UploadP
             ) : (
               <>
                 <FileUp className="size-4" />
-                Ingest Prospectus
+                {isReplacing ? "Replace & Ingest Prospectus" : "Ingest Prospectus"}
               </>
             )}
           </Button>

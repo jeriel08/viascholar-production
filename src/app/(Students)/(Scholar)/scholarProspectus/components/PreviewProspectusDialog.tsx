@@ -157,7 +157,7 @@ export function PreviewProspectusDialog({
     return list;
   }, [doc, prospectus, metrics]);
 
-  const canReplace = !isFrozen && baselineStatus !== "PENDING_COORDINATOR_REVIEW";
+  const canReplace = !isFrozen;
   const currentImgUrl = validUrls[activePage] ?? doc?.file_url ?? "";
 
   return (
@@ -341,10 +341,10 @@ export function PreviewProspectusDialog({
         <DialogFooter className="shrink-0 flex-row items-center justify-between gap-2 border-t border-line bg-white px-5 py-3.5">
           <p className="text-[11px] text-muted-foreground hidden sm:block">
             {canReplace
-              ? "Need to upload a clearer or evaluated copy? You can replace it before submitting for review."
-              : baselineStatus === "PENDING_COORDINATOR_REVIEW"
-                ? "Submitted and locked for Coordinator review."
-                : "Verified and locked curriculum baseline."}
+              ? baselineStatus === "PENDING_COORDINATOR_REVIEW"
+                ? "Your prospectus is still under Coordinator review — you can replace it with a clearer or updated copy before it is locked."
+                : "Need to upload a clearer or evaluated copy? You can replace it before submitting for review."
+              : "Verified and locked curriculum baseline."}
           </p>
           <div className="flex items-center gap-2 ml-auto">
             <Button

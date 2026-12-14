@@ -312,6 +312,8 @@ export default function ScholarProspectusPage() {
         open={openProspectusModal}
         onOpenChange={setOpenProspectusModal}
         onSuccess={handleBaselineRefresh}
+        isReplacing={hasUploadedCurrentProspectus}
+        isUnderReview={data?.academic_baseline_status === "PENDING_COORDINATOR_REVIEW"}
       />
 
       <PreviewProspectusDialog

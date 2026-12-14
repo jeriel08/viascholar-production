@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, CheckCircle2, Clock, Eye, FileUp, History, Lock, Send } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, Clock, Eye, FileUp, History, Lock, RefreshCw, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -92,7 +92,9 @@ export function ProspectusHeader({
               {getStatusBadge()}
             </div>
             <p className="text-[11px] text-muted-foreground mt-0.5 hidden sm:block">
-              Verify your completed courses and submit your curriculum baseline for coordinator approval.
+              {baselineStatus === "PENDING_COORDINATOR_REVIEW" && !isFrozen
+                ? "Your prospectus is awaiting Coordinator verification. You may still preview or replace it before it is locked."
+                : "Verify your completed courses and submit your curriculum baseline for coordinator approval."}
             </p>
           </div>
         </div>
@@ -125,16 +127,30 @@ export function ProspectusHeader({
           )}
 
           {hasUploadedProspectus ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onPreviewProspectus}
-              className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
-            >
-              <Eye className="size-3.5 text-navy" />
-              Preview Submitted Prospectus
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onPreviewProspectus}
+                className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:bg-tint"
+              >
+                <Eye className="size-3.5 text-navy" />
+                Preview Submitted Prospectus
+              </Button>
+              {!isFrozen && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onUploadProspectus}
+                  className="h-8 gap-1.5 rounded-lg border-line text-xs font-medium text-navy hover:text-bad hover:border-bad/40 hover:bg-bad-bg/40"
+                >
+                  <RefreshCw className="size-3.5" />
+                  Replace Prospectus
+                </Button>
+              )}
+            </>
           ) : (
             !isFrozen && (
               <Button
