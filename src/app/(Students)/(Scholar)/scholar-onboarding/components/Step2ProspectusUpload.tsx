@@ -31,13 +31,18 @@ interface Step2ProspectusUploadProps {
 }
 
 export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }: Step2ProspectusUploadProps) {
+  const needsReupload = existingProspectus?.document?.status === "NEEDS_REUPLOAD";
+  const reuploadReason = existingProspectus?.document?.rejection_reason;
+
   const [slots, setSlots] = useState<PageSlot[]>(() => createDefaultPageSlots());
   const [uploading, setUploading] = useState(false);
   const [proceeding, setProceeding] = useState(false);
   const [showReplaceAlert, setShowReplaceAlert] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [extractedResult, setExtractedResult] = useState<ScholarProspectus | null>(existingProspectus || null);
+  const [extractedResult, setExtractedResult] = useState<ScholarProspectus | null>(
+    needsReupload ? null : existingProspectus || null,
+  );
 
   const orderedFiles = getOrderedSlotFiles(slots);
 
@@ -102,6 +107,19 @@ export function Step2ProspectusUpload({ existingProspectus, onSuccess, onBack }:
           numbered page slots or upload a single combined PDF.
         </p>
       </div>
+
+      {needsReupload && !extractedResult && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-rose-300 bg-rose-50/90 p-4 text-xs text-rose-950">
+          <AlertTriangle className="size-4 shrink-0 text-rose-700 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold">Coordinator Requested a Prospectus Re-upload</p>
+            <p className="text-rose-900 leading-relaxed">
+              {reuploadReason ||
+                "Your previously uploaded prospectus was returned for correction. Please upload your official curriculum prospectus below."}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* When prospectus has already been extracted, hide the dropzones to prevent accidental overwrite */}
       {extractedResult ? (

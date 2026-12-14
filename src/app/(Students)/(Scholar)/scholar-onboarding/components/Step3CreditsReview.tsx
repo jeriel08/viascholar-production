@@ -127,19 +127,13 @@ export function Step3CreditsReview({ prospectus, document, onSuccess, onBack }: 
       <Card className="rounded-2xl border-line bg-white shadow-2xs overflow-hidden">
         <CardHeader className="p-5 border-b border-line bg-slate-50/70">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               <div className="size-11 rounded-xl bg-[#0a4f42]/10 text-[#0a4f42] flex items-center justify-center shrink-0">
                 <FileText className="size-5" />
               </div>
-              <div>
-                <CardTitle className="text-sm sm:text-base font-bold text-navy flex items-center gap-2">
-                  <span>{prospectus?.course_name || "Official Program Prospectus"}</span>
-                  <Badge
-                    variant="outline"
-                    className="bg-emerald-50 text-emerald-800 border-emerald-300 text-[10px] font-bold"
-                  >
-                    Ingested Document
-                  </Badge>
+              <div className="min-w-0">
+                <CardTitle className="text-sm sm:text-base font-bold text-navy leading-snug">
+                  {prospectus?.course_name || "Official Program Prospectus"}
                 </CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Curriculum Catalog:{" "}
@@ -149,8 +143,14 @@ export function Step3CreditsReview({ prospectus, document, onSuccess, onBack }: 
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Badge className="bg-[#0a4f42] text-white text-xs font-bold px-3 py-1 shadow-xs">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Badge
+                variant="outline"
+                className="h-7 px-2.5 bg-emerald-50 text-emerald-800 border-emerald-300 text-[11px] font-bold"
+              >
+                Ingested Document
+              </Badge>
+              <Badge className="h-7 px-3 bg-[#0a4f42] text-white text-[11px] font-bold shadow-xs">
                 {subjects.length} Courses Scanned
               </Badge>
             </div>

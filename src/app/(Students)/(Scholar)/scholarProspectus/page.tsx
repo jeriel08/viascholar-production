@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, Info } from "lucide-react";
+import { AlertTriangle, Info, RotateCcw } from "lucide-react";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { SocketContext } from "@/contexts/SocketContext";
@@ -86,6 +87,7 @@ export default function ScholarProspectusPage() {
     socket.on("baseline:submitted_for_review", handleRefresh);
     socket.on("baseline:frozen", handleRefresh);
     socket.on("baseline:unfrozen", handleRefresh);
+    socket.on("baseline:reupload_requested", handleRefresh);
     socket.on("baseline:school_selected", handleRefresh);
     socket.on("school_grading:verified", handleRefresh);
     socket.on("document:verified", handleRefresh);
@@ -104,6 +106,7 @@ export default function ScholarProspectusPage() {
       socket.off("baseline:submitted_for_review", handleRefresh);
       socket.off("baseline:frozen", handleRefresh);
       socket.off("baseline:unfrozen", handleRefresh);
+      socket.off("baseline:reupload_requested", handleRefresh);
       socket.off("baseline:school_selected", handleRefresh);
       socket.off("school_grading:verified", handleRefresh);
       socket.off("document:verified", handleRefresh);
@@ -220,6 +223,30 @@ export default function ScholarProspectusPage() {
               submittingReview={submittingReview}
             />
 
+            {/* Re-upload Requested Banner */}
+            {!isFrozen && data?.prospectus?.document?.status === "NEEDS_REUPLOAD" && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50/90 px-4 py-3.5 text-xs text-rose-950">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <RotateCcw className="size-4 text-rose-700 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="font-bold">Coordinator Requested a Prospectus Re-upload</p>
+                    <p className="leading-relaxed text-rose-900">
+                      {data.prospectus.document.rejection_reason ||
+                        "Please upload a corrected copy of your official curriculum prospectus."}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setOpenProspectusModal(true)}
+                  className="h-8.5 shrink-0 self-start sm:self-center rounded-lg bg-rose-700 px-3.5 text-xs font-semibold text-white hover:bg-rose-800"
+                >
+                  Upload Corrected Prospectus
+                </Button>
+              </div>
+            )}
+
             {/* Reminder: Upload prospectus with credited grades (before a new prospectus is uploaded) */}
             {!isFrozen && !isShiftingPendingUpload && !hasUploadedCurrentProspectus && (
               <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/75 px-4 py-3 text-xs text-amber-950">
@@ -238,7 +265,7 @@ export default function ScholarProspectusPage() {
               <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50/90 px-4 py-3 text-xs text-amber-950">
                 <AlertTriangle className="size-4 text-amber-700 shrink-0 mt-0.5" />
                 <p className="leading-relaxed">
-                  <strong>Advisory — No Credited Subjects Detected:</strong> None of the scanned subjects on this
+                  <strong>Advisory (No Credited Subjects Detected):</strong> None of the scanned subjects on this
                   prospectus are marked as credited or passed. If you have completed or credited subjects from your
                   previous term/program, click <strong>Preview Submitted Prospectus</strong> above to review flags and
                   replace this file with your evaluated prospectus showing credited grades before submitting for review.

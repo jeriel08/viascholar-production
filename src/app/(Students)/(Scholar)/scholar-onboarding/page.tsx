@@ -49,6 +49,12 @@ export default function ScholarOnboardingPage() {
       }
       if (res.academic_baseline_status === "PENDING_COORDINATOR_REVIEW") {
         setSubmitted(true);
+      } else if (
+        res.academic_baseline_status === "PENDING_PROSPECTUS" ||
+        res.prospectus?.document?.status === "NEEDS_REUPLOAD"
+      ) {
+        setSubmitted(false);
+        setCurrentStep(2);
       }
       return res;
     } catch (err) {
@@ -78,6 +84,12 @@ export default function ScholarOnboardingPage() {
       if (res.academic_baseline_status === "PENDING_COORDINATOR_REVIEW") {
         setSubmitted(true);
         setCurrentStep(4);
+      } else if (
+        res.academic_baseline_status === "PENDING_PROSPECTUS" ||
+        res.prospectus?.document?.status === "NEEDS_REUPLOAD"
+      ) {
+        setSubmitted(false);
+        setCurrentStep(2);
       } else if (res.prospectus?.subjects && res.prospectus.subjects.length > 0) {
         setCurrentStep(3);
       } else if (isHigherEducationSchool(res.school_grading_system)) {
@@ -111,11 +123,13 @@ export default function ScholarOnboardingPage() {
     socket.on("baseline:prospectus_processed", handleRefresh);
     socket.on("baseline:frozen", handleFrozen);
     socket.on("baseline:submitted_for_review", handleRefresh);
+    socket.on("baseline:reupload_requested", handleRefresh);
 
     return () => {
       socket.off("baseline:prospectus_processed", handleRefresh);
       socket.off("baseline:frozen", handleFrozen);
       socket.off("baseline:submitted_for_review", handleRefresh);
+      socket.off("baseline:reupload_requested", handleRefresh);
     };
   }, [socket, refreshBaselineData, refreshUser, router]);
 

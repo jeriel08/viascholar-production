@@ -205,6 +205,15 @@ export async function getCoordinatorPendingBaselines(): Promise<PendingBaselineI
   return apiGet<PendingBaselineItem[]>(`${B}/coordinator/pending`);
 }
 
+export interface TorCrossCheckSummary {
+  document_id: number;
+  file_name?: string | null;
+  status: string;
+  tor_course_count: number;
+  prospectus_credited_count: number;
+  difference: number;
+}
+
 // 8. Coordinator: Review Detail
 export async function getCoordinatorBaselineReview(
   scholarProfileId: number,
@@ -232,6 +241,7 @@ export async function getCoordinatorBaselineReview(
     uploaded_at: string;
   }>;
   awaiting_new_prospectus_upload?: boolean;
+  tor_cross_check?: TorCrossCheckSummary | null;
   metrics: {
     total_subjects: number;
     total_units: number;
@@ -263,17 +273,17 @@ export async function freezeBaseline(
   message: string;
   prospectus: ScholarProspectus;
   academic_baseline_status: string;
-  current_year_level?: number;
+  updated_year_level?: number;
 }> {
+  const body: { remarks?: string; updated_year_level?: number } = {};
+  if (remarks !== undefined) body.remarks = remarks;
+  if (updatedYearLevel !== undefined) body.updated_year_level = updatedYearLevel;
   return apiPost<{
     message: string;
     prospectus: ScholarProspectus;
     academic_baseline_status: string;
-    current_year_level?: number;
-  }>(`${B}/coordinator/freeze/${prospectusId}`, {
-    ...(remarks !== undefined ? { remarks } : {}),
-    ...(updatedYearLevel !== undefined ? { updated_year_level: updatedYearLevel } : {}),
-  });
+    updated_year_level?: number;
+  }>(`${B}/coordinator/freeze/${prospectusId}`, body);
 }
 
 // 11. Coordinator: Unfreeze baseline
@@ -284,6 +294,24 @@ export async function unfreezeBaseline(
     `${B}/coordinator/unfreeze/${prospectusId}`,
     {},
   );
+}
+
+// 11b. Coordinator / Grantor: Request scholar to re-upload mismatched prospectus
+export async function requestProspectusReupload(
+  prospectusId: number,
+  reason: string,
+): Promise<{
+  message: string;
+  prospectus: ScholarProspectus;
+  academic_baseline_status: string;
+  reason: string;
+}> {
+  return apiPost<{
+    message: string;
+    prospectus: ScholarProspectus;
+    academic_baseline_status: string;
+    reason: string;
+  }>(`${B}/coordinator/request-reupload/${prospectusId}`, { reason });
 }
 
 // 12. List School Grading Systems

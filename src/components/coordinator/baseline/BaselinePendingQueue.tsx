@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Clock, Eye, FileUp, Lock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Eye, FileUp, Lock, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -86,10 +86,17 @@ export function BaselinePendingQueue({
       case "PENDING_SHIFT_PROSPECTUS":
         return (
           <Badge className="bg-indigo-50 text-indigo-900 border-indigo-300 gap-1 text-xs font-semibold py-0.5">
-            <FileUp className="w-3 h-3 text-indigo-600" /> Shift — Awaiting Prospectus
+            <FileUp className="w-3 h-3 text-indigo-600" /> Shift: Awaiting Prospectus
           </Badge>
         );
       case "PENDING_PROSPECTUS":
+        if (item?.prospectus?.document?.status === "NEEDS_REUPLOAD") {
+          return (
+            <Badge className="bg-rose-50 text-rose-900 border-rose-300 gap-1 text-xs font-semibold py-0.5">
+              <RotateCcw className="w-3 h-3 text-rose-600" /> Re-upload Requested
+            </Badge>
+          );
+        }
         return (
           <Badge className="bg-slate-100 text-slate-700 border-slate-300 gap-1 text-xs font-medium py-0.5">
             <FileUp className="w-3 h-3 text-slate-500" /> Draft Ingestion
