@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
+  GraduationCap,
+  Loader2,
   Lock,
   Plus,
   Save,
@@ -15,8 +17,17 @@ import {
   X,
 } from "lucide-react";
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +43,62 @@ import {
   unfreezeBaseline,
   verifySchoolGrading,
 } from "@/lib/api/baseline";
+import { formatYearLevelLabel } from "@/lib/validation";
+
+interface YearLevelInference {
+  suggestedYearLevel: number;
+  maxYearLevel: number;
+  completedYears: number[];
+  completionPct: number;
+}
+
+function inferSuggestedYearLevel(subjects: UpdateProspectusSubjectInput[]): YearLevelInference | null {
+  if (subjects.length === 0) return null;
+
+  const yearStats = new Map<number, { total: number; completed: number }>();
+  let totalCompletedCount = 0;
+  let totalUnitsSum = 0;
+  let completedUnitsSum = 0;
+
+  for (const sub of subjects) {
+    const units = Number(sub.units) || 0;
+    const isCompleted = sub.status === "CREDITED" || sub.status === "PASSED";
+    totalUnitsSum += units;
+    if (isCompleted) {
+      totalCompletedCount += 1;
+      completedUnitsSum += units;
+    }
+
+    const yl = Number(sub.year_level);
+    if (!Number.isInteger(yl) || yl < 1 || yl > 6) continue;
+
+    const current = yearStats.get(yl) ?? { total: 0, completed: 0 };
+    current.total += 1;
+    if (isCompleted) current.completed += 1;
+    yearStats.set(yl, current);
+  }
+
+  if (totalCompletedCount === 0 || yearStats.size === 0) return null;
+
+  const yearLevels = Array.from(yearStats.keys()).sort((a, b) => a - b);
+  const maxYearLevel = Math.max(...yearLevels);
+  const completedYears = yearLevels.filter((yl) => {
+    const stat = yearStats.get(yl);
+    return stat && stat.total > 0 && stat.completed / stat.total >= 0.8;
+  });
+
+  const highestCompletedYear = completedYears.length > 0 ? Math.max(...completedYears) : 0;
+  const suggestedYearLevel =
+    highestCompletedYear > 0 ? Math.min(highestCompletedYear + 1, maxYearLevel) : yearLevels[0];
+  const completionPct = totalUnitsSum > 0 ? Math.round((completedUnitsSum / totalUnitsSum) * 100) : 0;
+
+  return {
+    suggestedYearLevel,
+    maxYearLevel,
+    completedYears,
+    completionPct,
+  };
+}
 
 interface BaselineAuditDrawerProps {
   scholarProfileId: number | null;
@@ -82,6 +149,8 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
   const [data, setData] = useState<BaselineReviewResponse | null>(null);
   const [subjectsList, setSubjectsList] = useState<UpdateProspectusSubjectInput[]>([]);
   const [selectedDocIndex, setSelectedDocIndex] = useState(0);
+  const [freezeConfirmOpen, setFreezeConfirmOpen] = useState(false);
+  const [selectedYearLevel, setSelectedYearLevel] = useState<string>("");
 
   const fetchReview = useCallback(async (id: number) => {
     try {
@@ -165,12 +234,21 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
     }
   };
 
-  const handleFreeze = async () => {
+  const yearInference = useMemo(() => inferSuggestedYearLevel(subjectsList), [subjectsList]);
+
+  const executeFreeze = async (updatedYearLevel?: number) => {
     if (!data?.prospectus?.prospectus_id) return;
     try {
       setActionLoading(true);
-      await freezeBaseline(data.prospectus.prospectus_id);
-      toast.success("Academic baseline frozen and approved.");
+      await freezeBaseline(data.prospectus.prospectus_id, undefined, updatedYearLevel);
+      const changed =
+        updatedYearLevel !== undefined && updatedYearLevel !== (data.scholar_profile?.current_year_level ?? null);
+      toast.success(
+        changed
+          ? `Academic baseline frozen and scholar updated to ${formatYearLevelLabel(updatedYearLevel)}.`
+          : "Academic baseline frozen and approved.",
+      );
+      setFreezeConfirmOpen(false);
       if (scholarProfileId) fetchReview(scholarProfileId);
       onSuccess();
     } catch (err) {
@@ -179,6 +257,16 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const handleFreezeClick = () => {
+    if (!data?.prospectus?.prospectus_id) return;
+    if (hasYearLevelMismatch && yearInference) {
+      setSelectedYearLevel(String(yearInference.suggestedYearLevel));
+      setFreezeConfirmOpen(true);
+      return;
+    }
+    void executeFreeze();
   };
 
   const handleUnfreeze = async () => {
@@ -236,6 +324,17 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
     .filter((s) => s.status !== "CREDITED" && s.status !== "PASSED")
     .reduce((acc, s) => acc + (Number(s.units) || 0), 0);
 
+  const currentYearLevel = scholar?.current_year_level ?? null;
+  const hasYearLevelMismatch = Boolean(
+    !isFrozen &&
+      !isAwaitingShiftProspectus &&
+      currentYearLevel &&
+      yearInference &&
+      yearInference.suggestedYearLevel !== currentYearLevel,
+  );
+  const yearSelectMax = Math.min(6, Math.max(4, yearInference?.maxYearLevel ?? 4, currentYearLevel ?? 4));
+  const yearLevelOptions = Array.from({ length: yearSelectMax }, (_, idx) => idx + 1);
+
   return (
     <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex justify-end transition-opacity">
       <div className="w-full max-w-6xl bg-slate-50 h-full flex flex-col shadow-2xl overflow-hidden border-l border-slate-200">
@@ -255,6 +354,7 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
               )}
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
+              {currentYearLevel ? `${formatYearLevelLabel(currentYearLevel)} • ` : ""}
               {scholar?.course_of_study ? `${scholar.course_of_study} • ` : ""}
               {scholar?.school_name || "Institution"} • Verify curriculum prospectus against original document and
               freeze baseline.
@@ -483,6 +583,22 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
                 </div>
               )}
 
+              {hasYearLevelMismatch && yearInference && currentYearLevel && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50/95 p-2.5 flex items-start gap-2 shrink-0 text-[11px] text-amber-950">
+                  <GraduationCap className="size-4 text-amber-700 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Year Level Mismatch Detected:</strong> Profile currently lists{" "}
+                    <strong>{formatYearLevelLabel(currentYearLevel)}</strong>, but audited curriculum progress (
+                    <strong>
+                      {creditedUnits.toFixed(1)} / {totalUnits.toFixed(1)} units
+                    </strong>
+                    , {yearInference.completionPct}%) indicates{" "}
+                    <strong>{formatYearLevelLabel(yearInference.suggestedYearLevel)}</strong>. You will be asked whether
+                    to update their year level when freezing.
+                  </span>
+                </div>
+              )}
+
               {!isAwaitingShiftProspectus ? (
                 <>
                   {/* Subject Table Column Headers */}
@@ -617,7 +733,7 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
                       </Button>
                       <Button
                         size="sm"
-                        onClick={handleFreeze}
+                        onClick={handleFreezeClick}
                         disabled={actionLoading || !data?.prospectus}
                         className="h-9.5 rounded-xl gap-1.5 text-xs font-bold px-4 bg-[#0a4f42] hover:bg-[#083c32] text-white shadow-xs"
                       >
@@ -643,6 +759,104 @@ export function BaselineAuditDrawer({ scholarProfileId, open, onOpenChange, onSu
           </div>
         )}
       </div>
+
+      {/* Year-Level Mismatch Confirmation Dialog before Freezing */}
+      <AlertDialog
+        open={freezeConfirmOpen}
+        onOpenChange={(nextOpen) => {
+          if (actionLoading) return;
+          setFreezeConfirmOpen(nextOpen);
+        }}
+      >
+        <AlertDialogContent className="flex! flex-col! gap-4 w-[92vw]! max-w-xl! sm:max-w-xl! max-h-[90svh] overflow-y-auto rounded-2xl border-line bg-white p-5 sm:p-6 shadow-2xl">
+          <AlertDialogHeader className="flex! flex-col! items-start! gap-2.5 text-left!">
+            <div className="flex items-center gap-3 w-full">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <GraduationCap className="size-5" />
+              </span>
+              <AlertDialogTitle className="text-base sm:text-lg font-bold text-navy leading-snug">
+                Update Scholar&apos;s Year Level Before Freezing?
+              </AlertDialogTitle>
+            </div>
+            <AlertDialogDescription className="text-xs sm:text-sm text-slate-600 leading-relaxed text-left">
+              {currentYearLevel && yearInference ? (
+                <>
+                  This scholar&apos;s profile currently lists{" "}
+                  <strong className="text-navy">{formatYearLevelLabel(currentYearLevel)}</strong>, but the audited
+                  prospectus shows{" "}
+                  <strong className="text-navy">
+                    {creditedUnits.toFixed(1)} / {totalUnits.toFixed(1)} units ({yearInference.completionPct}%)
+                  </strong>{" "}
+                  credited, matching{" "}
+                  <strong className="text-emerald-700">
+                    {formatYearLevelLabel(yearInference.suggestedYearLevel)}
+                  </strong>{" "}
+                  standing. Choose whether to update their year level as part of freezing the baseline.
+                </>
+              ) : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs">
+            <label htmlFor="freeze-target-year-level" className="block font-semibold text-navy">
+              Target Year Level (if updating)
+            </label>
+            <Select
+              value={selectedYearLevel}
+              onValueChange={setSelectedYearLevel}
+              disabled={actionLoading}
+            >
+              <SelectTrigger id="freeze-target-year-level" className="h-9 w-full bg-white text-xs font-semibold">
+                <SelectValue placeholder="Select year level" />
+              </SelectTrigger>
+              <SelectContent>
+                {yearLevelOptions.map((yl) => (
+                  <SelectItem key={yl} value={String(yl)} className="text-xs">
+                    {formatYearLevelLabel(yl)}
+                    {yearInference?.suggestedYearLevel === yl ? " (Suggested)" : ""}
+                    {currentYearLevel === yl ? " (Current)" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <AlertDialogFooter className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-100">
+            <AlertDialogCancel
+              disabled={actionLoading}
+              className="m-0 h-9.5 px-3.5 text-xs whitespace-nowrap w-full sm:w-auto"
+            >
+              Cancel
+            </AlertDialogCancel>
+            {currentYearLevel && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={actionLoading}
+                onClick={() => void executeFreeze(undefined)}
+                className="h-9.5 px-3.5 text-xs font-semibold whitespace-nowrap w-full sm:w-auto"
+              >
+                Keep {formatYearLevelLabel(currentYearLevel)} &amp; Freeze
+              </Button>
+            )}
+            <Button
+              type="button"
+              disabled={actionLoading || !selectedYearLevel}
+              onClick={() => void executeFreeze(Number(selectedYearLevel))}
+              className="h-9.5 px-4 gap-1.5 bg-[#0a4f42] hover:bg-[#083c32] text-white text-xs font-bold whitespace-nowrap w-full sm:w-auto"
+            >
+              {actionLoading ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" />
+                  Freezing...
+                </>
+              ) : (
+                `Update to ${formatYearLevelLabel(Number(selectedYearLevel))} & Freeze`
+              )}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

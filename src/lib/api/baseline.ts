@@ -258,11 +258,22 @@ export async function coordinatorUpdateSubjects(
 export async function freezeBaseline(
   prospectusId: number,
   remarks?: string,
-): Promise<{ message: string; prospectus: ScholarProspectus; academic_baseline_status: string }> {
-  return apiPost<{ message: string; prospectus: ScholarProspectus; academic_baseline_status: string }>(
-    `${B}/coordinator/freeze/${prospectusId}`,
-    { remarks },
-  );
+  updatedYearLevel?: number,
+): Promise<{
+  message: string;
+  prospectus: ScholarProspectus;
+  academic_baseline_status: string;
+  current_year_level?: number;
+}> {
+  return apiPost<{
+    message: string;
+    prospectus: ScholarProspectus;
+    academic_baseline_status: string;
+    current_year_level?: number;
+  }>(`${B}/coordinator/freeze/${prospectusId}`, {
+    ...(remarks !== undefined ? { remarks } : {}),
+    ...(updatedYearLevel !== undefined ? { updated_year_level: updatedYearLevel } : {}),
+  });
 }
 
 // 11. Coordinator: Unfreeze baseline
